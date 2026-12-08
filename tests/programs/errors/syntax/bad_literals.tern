@@ -1,0 +1,6 @@
+fun main(): void {
+    var c = 'ab'; // error: Character literal must contain exactly one character.
+    var s = "unterminated; // error: Unterminated string.
+    ;
+    var e = ''; // error: Empty or unterminated character literal.
+}

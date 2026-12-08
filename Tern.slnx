@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tern.Cli/Tern.Cli.csproj" />
+    <Project Path="src/Tern.Frontend/Tern.Frontend.csproj" />
+    <Project Path="src/Tern.Interpreter/Tern.Interpreter.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tern.Tests/Tern.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,16 @@
+fun main(): void {
+    println(1 < 2);         // expect: True
+    println(2 <= 2);        // expect: True
+    println(3 > 4);         // expect: False
+    println(3 >= 4);        // expect: False
+    println(1 == 1);        // expect: True
+    println(1 != 1);        // expect: False
+    println(1.5 < 2.5);     // expect: True
+    println(5L > 4L);       // expect: True
+    println('a' < 'b');     // expect: True
+    println('z' == 'z');    // expect: True
+    println(true == false); // expect: False
+    println(true != false); // expect: True
+    var nan = 0.0 / 0.0;
+    println(nan == nan);    // expect: False
+}

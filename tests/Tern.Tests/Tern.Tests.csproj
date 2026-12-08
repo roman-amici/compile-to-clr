@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Tern.Frontend\Tern.Frontend.csproj" />
+    <ProjectReference Include="..\..\src\Tern.Interpreter\Tern.Interpreter.csproj" />
+  </ItemGroup>
+
+  <!-- The golden test programs live in tests/programs so other back ends (a compiler) can share them. -->
+  <ItemGroup>
+    <None Include="..\programs\**\*.tern" LinkBase="programs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

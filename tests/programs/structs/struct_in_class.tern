@@ -1,0 +1,32 @@
+struct Money {
+    var cents: long;
+
+    fun add(amount: long): void {
+        cents += amount;
+    }
+}
+
+class Account {
+    var balance: Money;
+
+    fun deposit(amount: long): void {
+        balance.add(amount);    // method call on a struct field mutates it in place
+    }
+}
+
+fun makeMoney(cents: long): Money {
+    var m: Money;
+    m.cents = cents;
+    return m;
+}
+
+fun main(): void {
+    var acct = Account();
+    acct.deposit(150);
+    acct.deposit(50);
+    println(acct.balance.cents);    // expect: 200
+
+    var temp = makeMoney(5);
+    makeMoney(10).add(5);           // calling a method on a temporary is fine (it is discarded)
+    println(temp.cents);            // expect: 5
+}

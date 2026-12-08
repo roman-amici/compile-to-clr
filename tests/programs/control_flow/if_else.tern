@@ -1,0 +1,13 @@
+fun classify(n: int): string {
+    if (n < 0) return "negative";
+    else if (n == 0) return "zero";
+    else return "positive";
+}
+
+fun main(): void {
+    println(classify(-3)); // expect: negative
+    println(classify(0));  // expect: zero
+    println(classify(8));  // expect: positive
+    if (true) { println("block"); } // expect: block
+    if (false) println("no"); else println("dangling else binds to nearest if"); // expect: dangling else binds to nearest if
+}

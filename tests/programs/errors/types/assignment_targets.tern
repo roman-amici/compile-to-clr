@@ -1,0 +1,13 @@
+fun main(): void {
+    var s = "abc";
+    s[0] = 'x';                 // error: Strings are immutable; cannot assign to a character of a string.
+    s.length = 1;               // error: A string's 'length' is read-only.
+    var a = [1, 2];
+    a.length = 5;               // error: An array's 'length' is read-only.
+    var b = true;
+    b++;                        // error: Operator '++' cannot be applied to type 'bool'.
+    (1)++;                      // error: The operand of '++' must be a variable, field or array element.
+    var i = 1;
+    i += "x";                   // error: Operator '+=' cannot be applied to operands of type 'int' and 'string'.
+    a[1L] = 3;                  // error: An index must be of type 'int', not 'long'.
+}

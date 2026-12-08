@@ -1,0 +1,36 @@
+fun noReturn(): int {           // error: Not all code paths in 'noReturn' return a value.
+    var x = 1;
+}
+
+fun partial(b: bool): int {     // error: Not all code paths in 'partial' return a value.
+    if (b) return 1;
+}
+
+fun loopWithBreak(): int {      // error: Not all code paths in 'loopWithBreak' return a value.
+    while (true) { break; }
+}
+
+fun fine(b: bool): int {
+    if (b) return 1; else return 2;
+}
+
+fun switchAll(n: int): int {
+    switch (n) {
+        case 1: return 1;
+        default: return 0;
+    }
+}
+
+fun valueInVoid(): void {
+    return 1;                   // error: 'valueInVoid' returns void, so 'return' cannot have a value.
+}
+
+fun missingValue(): int {
+    return;                     // error: 'missingValue' must return a value of type 'int'.
+}
+
+fun wrongType(): string {
+    return 1;                   // error: Cannot convert from 'int' to 'string'.
+}
+
+fun main(): void {}

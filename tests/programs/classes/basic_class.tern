@@ -1,0 +1,51 @@
+class Counter {
+    var count: int;
+
+    fun increment(): void {
+        count = count + 1;      // implicit this
+    }
+
+    fun get(): int {
+        return this.count;
+    }
+}
+
+class Person {
+    var name: string;
+    var age: int;
+
+    init(name: string, age: int) {
+        this.name = name;       // parameters shadow fields; use 'this' to reach the field
+        this.age = age;
+    }
+
+    fun describe(): string {
+        return name + " is " + age;
+    }
+
+    fun birthday(): void {
+        age++;
+    }
+}
+
+fun main(): void {
+    var c = Counter();
+    c.increment();
+    c.increment();
+    println(c.get());           // expect: 2
+    println(c.count);           // expect: 2
+
+    var p = Person("Ada", 36);
+    p.birthday();
+    println(p.describe());      // expect: Ada is 37
+
+    var q = p;                  // classes are references
+    q.age = 100;
+    println(p.age);             // expect: 100
+
+    var none: Person = nil;
+    println(none == nil);       // expect: True
+    println(p == q);            // expect: True
+    println(p == Person("Ada", 100)); // expect: False
+    println(p);                 // expect: Person
+}

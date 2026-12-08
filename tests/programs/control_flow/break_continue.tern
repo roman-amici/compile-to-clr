@@ -1,0 +1,36 @@
+fun main(): void {
+    for (var i = 0; i < 10; i++) {
+        if (i == 2) continue;   // continue runs the increment
+        if (i == 5) break;
+        print(i);
+    }
+    println();                  // expect: 0134
+
+    var i = 0;
+    while (true) {
+        i++;
+        if (i % 2 == 1) continue;
+        if (i > 6) break;
+        print(i);
+    }
+    println();                  // expect: 246
+
+    var j = 0;
+    do {
+        j++;
+        if (j == 2) continue;   // continue jumps to the condition
+        print(j);
+    } while (j < 4);
+    println();                  // expect: 134
+
+    // break only leaves the innermost loop
+    for (var a = 0; a < 3; a++) {
+        for (var b = 0; b < 3; b++) {
+            if (b == 1) break;
+            print(a);
+            print(b);
+            print(' ');
+        }
+    }
+    println();                  // expect: 00 10 20 
+}

@@ -1,0 +1,21 @@
+fun main(): void {
+    println(3.99 as int);           // truncates toward zero
+    // expect: 3
+    println(-3.99 as int);          // expect: -3
+    println(5 as double);           // expect: 5
+    println(7 as double / 2);       // expect: 3.5
+    println(65 as char);            // expect: A
+    println('a' as int);            // expect: 97
+    println(('a' as int + 1) as char); // 'as' binds tighter than '+'
+    // expect: b
+    println(4294967297L as int);    // truncates to the low 32 bits
+    // expect: 1
+    println(123 as long);           // expect: 123
+    println(1e20 as long);          // saturates
+    // expect: 9223372036854775807
+    var i = 10;
+    var l = i as long * 1000000000; // 'as' binds tighter than '*'
+    println(l);                     // expect: 10000000000
+    println(-i as long);            // unary minus binds tighter than 'as'
+    // expect: -10
+}

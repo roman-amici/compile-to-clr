@@ -1,0 +1,23 @@
+fun main(): void {
+    var a = 10;
+    a += 5;   println(a);   // expect: 15
+    a -= 3;   println(a);   // expect: 12
+    a *= 2;   println(a);   // expect: 24
+    a /= 5;   println(a);   // expect: 4
+    a %= 3;   println(a);   // expect: 1
+    a <<= 4;  println(a);   // expect: 16
+    a >>= 1;  println(a);   // expect: 8
+    a |= 3;   println(a);   // expect: 11
+    a &= 6;   println(a);   // expect: 2
+    a ^= 7;   println(a);   // expect: 5
+    a >>>= 1; println(a);   // expect: 2
+    var d = 1.5;
+    d *= 2;   println(d);   // expect: 3
+    var s = "ab";
+    s += "cd"; println(s);  // expect: abcd
+    s += 1;    println(s);  // expect: abcd1
+    var b = true;
+    b &= false; println(b); // expect: False
+    println(a += 10);       // compound assignment is an expression
+    // expect: 12
+}

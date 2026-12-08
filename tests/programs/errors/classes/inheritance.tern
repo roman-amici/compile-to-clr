@@ -1,0 +1,27 @@
+class Base {
+    var f: int;
+    virtual fun v(): int { return 1; }
+    fun nv(): void {}
+}
+
+class Bad : Base {
+    var f: int;                         // error: Field 'f' is already declared in base class 'Base'.
+    fun v(): int { return 2; }          // error: Method 'v' is already declared in base class 'Base'; use 'override' to override it.
+    override fun nv(): void {}          // error: Cannot override 'Base.nv' because it is not virtual.
+    override fun none(): void {}        // error: 'none' is marked 'override' but there is no base class method to override.
+}
+
+class WrongSig : Base {
+    override fun v(): long { return 2L; } // error: 'v' must have the same parameter types and return type as the method it overrides.
+    virtual fun nv(): void {}           // error: Method 'nv' is already declared in base class 'Base' and is not virtual.
+}
+
+class Unknown : Nowhere {}              // error: Unknown base class 'Nowhere'.
+
+class Loop1 : Loop2 {}                  // error: Inheritance cycle involving 'Loop1'.
+class Loop2 : Loop1 {}
+
+struct S {}
+class FromStruct : S {}                 // error: Cannot inherit from struct 'S'.
+
+fun main(): void {}

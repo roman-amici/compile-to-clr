@@ -1,0 +1,19 @@
+fun main(): void {
+    var s = "hello";
+    println(s.length);          // expect: 5
+    println(s[1]);              // expect: e
+    println(s + " world");      // expect: hello world
+    println("n=" + 42);         // expect: n=42
+    println(1.5 + "!");         // expect: 1.5!
+    println("c=" + 'x');        // expect: c=x
+    println("b=" + true);       // expect: b=True
+    println("L=" + 5L);         // expect: L=5
+    println("a" + "b" == "ab"); // expect: True
+    println("abc" != "abd");    // expect: True
+    var n: string = nil;
+    println(n == nil);          // expect: True
+    println("x" + n + "y");     // nil concatenates as empty
+    // expect: xy
+    println(substring("abcdef", 2, 3)); // expect: cde
+    println(toString(12) + toString(3)); // expect: 123
+}

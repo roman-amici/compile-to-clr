@@ -1,0 +1,9 @@
+fun rhs(): int {
+    println("rhs evaluated");   // expect: rhs evaluated
+    return 1;
+}
+
+fun main(): void {
+    var a = new int[1];
+    a[5] = rhs();               // runtime error: System.IndexOutOfRangeException
+}

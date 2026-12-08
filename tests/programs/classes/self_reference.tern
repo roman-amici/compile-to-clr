@@ -1,0 +1,34 @@
+class List {
+    var head: ListNode;
+    var size: int;
+
+    fun add(value: int): void {
+        var node = ListNode();
+        node.value = value;
+        node.next = head;
+        head = node;
+        size++;
+    }
+
+    fun sum(): int {
+        var total = 0;
+        var n = head;
+        while (n != nil) {
+            total += n.value;
+            n = n.next;
+        }
+        return total;
+    }
+}
+
+class ListNode {
+    var value: int;
+    var next: ListNode;
+}
+
+fun main(): void {
+    var l = List();
+    for (var i = 1; i <= 10; i++) l.add(i);
+    println(l.size);    // expect: 10
+    println(l.sum());   // expect: 55
+}

@@ -1,0 +1,4 @@
+fun main(): void {
+    var a: int[];
+    println(a.length);  // runtime error: System.NullReferenceException
+}

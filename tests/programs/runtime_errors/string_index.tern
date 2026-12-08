@@ -1,0 +1,5 @@
+fun main(): void {
+    var s = "abc";
+    println(s[1]);      // expect: b
+    println(s[5]);      // runtime error: System.IndexOutOfRangeException
+}

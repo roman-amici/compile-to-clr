@@ -1,0 +1,21 @@
+fun main(): void {
+    println(42);            // expect: 42
+    println(-7);            // expect: -7
+    println(0x1F);          // expect: 31
+    println(0xFFFFFFFF);    // expect: -1
+    println(2147483647);    // expect: 2147483647
+    println(-2147483648);   // expect: -2147483648
+    println(10000000000L);  // expect: 10000000000
+    println(-9223372036854775808L); // expect: -9223372036854775808
+    println(3.25);          // expect: 3.25
+    println(1.0);           // expect: 1
+    println(1e3);           // expect: 1000
+    println(2.5e-3);        // expect: 0.0025
+    println(true);          // expect: True
+    println(false);         // expect: False
+    println('x');           // expect: x
+    println("tab\there");   // expect: tab	here
+    println("quote \" backslash \\"); // expect: quote " backslash \
+    println('A');      // expect: A
+    println("");            // expect: 
+}

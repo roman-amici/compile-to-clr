@@ -1,0 +1,34 @@
+struct Counter {
+    var n: int;
+
+    fun increment(): Counter {
+        n++;
+        return this;            // returns a copy of the current value
+    }
+
+    fun incrementTwice(): void {
+        increment();            // implicit this: mutates the same struct
+        this.increment();
+    }
+}
+
+var global: Counter;
+
+fun main(): void {
+    var c: Counter;
+    var snapshot = c.increment();
+    c.increment();
+    println(c.n);               // expect: 2
+    println(snapshot.n);        // expect: 1
+
+    c.incrementTwice();
+    println(c.n);               // expect: 4
+
+    global.incrementTwice();    // globals are storage locations too
+    println(global.n);          // expect: 2
+
+    var arr = new Counter[2];
+    arr[1].incrementTwice();
+    println(arr[1].n);          // expect: 2
+    println(arr[0].n);          // expect: 0
+}

@@ -1,0 +1,29 @@
+fun main(): void {
+    var i = 0;
+    while (i < 3) {
+        print(i);
+        i++;
+    }
+    println();          // expect: 012
+
+    for (var j = 0; j < 5; j += 2) print(j);
+    println();          // expect: 024
+
+    var k = 10;
+    do {
+        print(k);
+        k++;
+    } while (k < 10);   // body runs once
+    println();          // expect: 10
+
+    var n = 0;
+    for (;;) {
+        n++;
+        if (n == 4) break;
+    }
+    println(n);         // expect: 4
+
+    var m = 0;
+    for (m = 0; m < 3; m++) {}
+    println(m);         // expect: 3
+}

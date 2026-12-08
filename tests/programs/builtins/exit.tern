@@ -1,0 +1,5 @@
+fun main(): void {
+    println("before");  // expect: before
+    exit(3);
+    println("after");
+}

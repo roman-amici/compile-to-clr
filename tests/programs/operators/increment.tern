@@ -1,0 +1,19 @@
+fun main(): void {
+    var i = 5;
+    println(i++);   // expect: 5
+    println(i);     // expect: 6
+    println(++i);   // expect: 7
+    println(i--);   // expect: 7
+    println(--i);   // expect: 5
+    var d = 1.5;
+    d++;
+    println(d);     // expect: 2.5
+    var l = 9L;
+    l--;
+    println(l);     // expect: 8
+    var arr = [1, 2, 3];
+    var k = 0;
+    arr[k++]++;     // index evaluated once
+    println(arr[0]);    // expect: 2
+    println(k);         // expect: 1
+}

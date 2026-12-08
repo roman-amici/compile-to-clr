@@ -1,0 +1,16 @@
+fun main(): void {
+    println(2 + 3 * 4 - 1);         // expect: 13
+    println(1 + 2 << 1);            // shift is lower than +
+    // expect: 6
+    println(1 < 2 == 2 < 3);        // comparison is higher than ==
+    // expect: True
+    println((6 & 3) == 2);          // expect: True
+    println(1 | 2 ^ 3 & 4);         // & then ^ then |
+    // expect: 3
+    println(true || false && false); // expect: True
+    println(-2 * -3);               // expect: 6
+    println(!false == true);        // expect: True
+    var a = 10;
+    println(a > 5 ? "big" : "small");   // expect: big
+    println(a > 50 ? "big" : a > 5 ? "medium" : "small"); // expect: medium
+}

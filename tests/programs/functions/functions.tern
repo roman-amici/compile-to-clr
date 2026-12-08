@@ -1,0 +1,52 @@
+fun add(a: int, b: int): int {
+    return a + b;
+}
+
+fun greet(name: string) {      // return type defaults to void
+    println("hi " + name);
+}
+
+fun earlyReturn(n: int) {
+    if (n > 0) return;
+    println("non-positive");
+}
+
+fun isEven(n: int): bool {      // mutual recursion; order of declaration doesn't matter
+    if (n == 0) return true;
+    return isOdd(n - 1);
+}
+
+fun isOdd(n: int): bool {
+    if (n == 0) return false;
+    return isEven(n - 1);
+}
+
+fun fact(n: long): long {
+    return n <= 1 ? 1 : n * fact(n - 1);
+}
+
+fun loopForever(): int {
+    while (true) {
+        return 7;   // a function ending in an infinite loop needs no trailing return
+    }
+}
+
+fun mutateParam(x: int): int {
+    x = x * 2;      // parameters are assignable locals
+    return x;
+}
+
+fun main(): void {
+    println(add(2, 3));         // expect: 5
+    greet("there");             // expect: hi there
+    earlyReturn(1);
+    earlyReturn(0);             // expect: non-positive
+    println(isEven(10));        // expect: True
+    println(isOdd(7));          // expect: True
+    println(fact(20));          // expect: 2432902008176640000
+    println(loopForever());     // expect: 7
+    var v = 4;
+    println(mutateParam(v));    // expect: 8
+    println(v);                 // expect: 4
+    add(1, 1);                  // results can be discarded
+}

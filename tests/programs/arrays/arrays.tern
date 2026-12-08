@@ -1,0 +1,39 @@
+fun sum(values: int[]): int {
+    var total = 0;
+    for (var i = 0; i < values.length; i++) total += values[i];
+    return total;
+}
+
+fun main(): void {
+    var a = new int[5];
+    println(a.length);          // expect: 5
+    println(a[3]);              // expect: 0
+    for (var i = 0; i < a.length; i++) a[i] = i * i;
+    println(sum(a));            // expect: 30
+
+    var b = [10, 20, 30];
+    println(b[2]);              // expect: 30
+    var alias = b;              // arrays are references
+    alias[0] = 99;
+    println(b[0]);              // expect: 99
+
+    var names = ["x", "y"];
+    names[1] = names[0] + "!";
+    println(names[1]);          // expect: x!
+
+    var strs = new string[2];
+    println(strs[0] == nil);    // expect: True
+
+    var empty = new double[0];
+    println(empty.length);      // expect: 0
+
+    var longs: long[] = [1L, 2L];
+    println(longs[1]);          // expect: 2
+
+    var adapted = [1L, 2, 3];   // later int literals adapt to the first element's type
+    println(adapted[2]);        // expect: 3
+
+    var chars = ['h', 'i'];
+    println(chars[0] + "" + chars[1]); // expect: hi
+    println(a);                 // expect: System.Int32[]
+}

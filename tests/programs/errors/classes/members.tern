@@ -1,0 +1,22 @@
+class A {
+    var x: int;
+    var x: int;                         // error: 'A' already has a member named 'x'.
+    fun m(): void {}
+    fun m(): void {}                    // error: 'A' already has a member named 'm'.
+    fun init(): void {}                 // error: 'init' is reserved for constructors; declare it without 'fun'.
+    init() {}
+    init(a: int) {}                     // error: 'A' already has a constructor; a type can only declare one 'init'.
+}
+
+fun main(): void {
+    var a = A();
+    a.missing = 1;                      // error: 'A' has no field named 'missing'.
+    a.nope();                           // error: 'A' has no method named 'nope'.
+    a.x();                              // error: 'x' is a field, not a method.
+    var f = a.m;                        // error: Method 'm' must be called; methods are not values.
+    var t = A;                          // error: 'A' is a type, not a value.
+    this.x = 1;                         // error: 'this' can only be used inside methods and constructors.
+    var n = 5;
+    n.x = 1;                            // error: Type 'int' has no member named 'x'.
+    A(1);                               // error: 'A' constructor expects 0 argument(s) but got 1.
+}

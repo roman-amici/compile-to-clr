@@ -1,0 +1,31 @@
+var calls: int;
+
+fun index(): int {
+    calls++;
+    return 0;
+}
+
+class Holder { var n: int; }
+
+fun holder(h: Holder): Holder {
+    calls++;
+    return h;
+}
+
+fun main(): void {
+    var a = [10];
+    a[index()] += 5;            // the index expression runs once
+    a[index()]++;
+    println(a[0]);              // expect: 16
+    println(calls);             // expect: 2
+
+    var h = Holder();
+    holder(h).n += 3;           // the receiver expression runs once
+    holder(h).n++;
+    println(h.n);               // expect: 4
+    println(calls);             // expect: 4
+
+    var s = "x";
+    s += s += "y";              // the target's old value is read before the right side runs
+    println(s);                 // expect: xxy
+}

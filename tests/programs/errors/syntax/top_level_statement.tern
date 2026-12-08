@@ -1,0 +1,3 @@
+println("hi"); // error: At 'println': Expected a declaration ('class', 'struct', 'fun' or 'var').
+
+fun main(): void {}

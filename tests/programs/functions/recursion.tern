@@ -1,0 +1,14 @@
+fun fib(n: int): int {
+    if (n < 2) return n;
+    return fib(n - 1) + fib(n - 2);
+}
+
+fun depth(n: int): int {
+    if (n == 0) return 0;
+    return 1 + depth(n - 1);
+}
+
+fun main(): void {
+    println(fib(20));       // expect: 6765
+    println(depth(5000));   // expect: 5000
+}

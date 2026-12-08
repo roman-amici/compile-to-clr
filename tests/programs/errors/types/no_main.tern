@@ -1,0 +1,1 @@
+fun notMain(): void {} // error: Program must define 'fun main(): void'.

@@ -1,0 +1,5 @@
+class A {
+    var x: int = 5; // error: Field initializers are not supported; assign the field in 'init'.
+}
+
+fun main(): void {}

@@ -1,0 +1,15 @@
+class Item {
+    var n: int;
+    init(n: int) { this.n = n; }
+}
+
+fun main(): void {
+    var items = new Item[3];
+    println(items[0] == nil);       // expect: True
+    for (var i = 0; i < items.length; i++) items[i] = Item(i + 1);
+    var total = 0;
+    for (var i = 0; i < items.length; i++) total += items[i].n;
+    println(total);                 // expect: 6
+    items[2].n = 50;
+    println(items[2].n);            // expect: 50
+}

@@ -1,0 +1,4 @@
+fun main(): void {
+    var n = -1;
+    var a = new int[n]; // runtime error: System.OverflowException
+}

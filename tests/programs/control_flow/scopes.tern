@@ -1,0 +1,13 @@
+fun main(): void {
+    // A declaration without an initializer is reset on every iteration.
+    for (var i = 0; i < 3; i++) {
+        var total: int;
+        total += i;
+        print(total);
+    }
+    println();          // expect: 012
+
+    for (var i = 0; i < 2; i++) print(i); // a new 'i' in each loop's scope
+    for (var i = 5; i < 7; i++) print(i);
+    println();          // expect: 0156
+}

@@ -1,0 +1,13 @@
+fun dup(): void {}
+fun dup(): void {}              // error: 'dup' is already declared.
+var dup: int;                   // error: 'dup' is already declared.
+fun print(): void {}            // error: 'print' is the name of a built-in function.
+var early: int = later;         // error: Global variable 'later' is used before its declaration.
+var later: int = 1;
+fun params(a: int, a: int): void {} // error: Duplicate parameter name 'a'.
+fun voidParam(v: void): void {} // error: A parameter cannot have type void.
+
+fun main(): void {
+    var v: void;                // error: A variable cannot have type void.
+    var arr: void[];            // error: Cannot have an array of void.
+}

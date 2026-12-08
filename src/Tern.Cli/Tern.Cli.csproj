@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>tern</AssemblyName>
+    <RootNamespace>Tern.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Tern.Frontend\Tern.Frontend.csproj" />
+    <ProjectReference Include="..\Tern.Interpreter\Tern.Interpreter.csproj" />
+  </ItemGroup>
+</Project>

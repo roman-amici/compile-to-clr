@@ -1,0 +1,8 @@
+fun divide(a: int, b: int): int {
+    return a / b;       // runtime error: System.DivideByZeroException
+}
+
+fun main(): void {
+    println(divide(6, 3)); // expect: 2
+    println(divide(1, 0));
+}

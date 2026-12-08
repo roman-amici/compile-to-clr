@@ -1,0 +1,38 @@
+class NeedsArgs {
+    init(x: int) {}
+}
+
+class Child : NeedsArgs {               // error: The constructor of base class 'NeedsArgs' takes arguments; call 'super.init(...)' as the first statement of 'init'.
+}
+
+class Child2 : NeedsArgs {
+    var y: int;
+    init() {
+        super.init(y);                  // error: Cannot use 'this' or instance members in the arguments to 'super.init'.
+    }
+}
+
+class Child3 : NeedsArgs {
+    init() {
+        super.init(1);
+        super.init(2);                  // error: 'super.init(...)' can only be the first statement of a constructor.
+    }
+}
+
+class NoBase {
+    init() {
+        super.init();                   // error: 'NoBase' has no base class, so it cannot call 'super.init'.
+    }
+
+    fun m(): void {
+        super.m();                      // error: 'NoBase' has no base class.
+    }
+}
+
+class Returns {
+    init() {
+        return 1;                       // error: Cannot return a value from a constructor.
+    }
+}
+
+fun main(): void {}

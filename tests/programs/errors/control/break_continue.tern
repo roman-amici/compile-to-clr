@@ -1,0 +1,8 @@
+fun main(): void {
+    break;                      // error: 'break' must be inside a loop or switch.
+    continue;                   // error: 'continue' must be inside a loop.
+    switch (1) {
+        case 1: continue;       // error: 'continue' must be inside a loop.
+    }
+    if (true) var x = 1;        // error: A variable declaration cannot be the body of an 'if', 'else' or loop; wrap it in a block.
+}

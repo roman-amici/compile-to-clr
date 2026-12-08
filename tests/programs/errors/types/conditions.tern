@@ -1,0 +1,6 @@
+fun main(): void {
+    if (1) {}                   // error: Condition must be of type 'bool', not 'int'.
+    while ("x") {}              // error: Condition must be of type 'bool', not 'string'.
+    var x = 1 ? 2 : 3;          // error: Condition must be of type 'bool', not 'int'.
+    var y = true ? 1 : "s";     // error: The branches of '?:' have incompatible types 'int' and 'string'.
+}

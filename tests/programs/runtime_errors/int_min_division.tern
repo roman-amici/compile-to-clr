@@ -1,0 +1,5 @@
+fun main(): void {
+    var min = -2147483648;
+    var neg = -1;
+    println(min / neg); // runtime error: System.OverflowException
+}

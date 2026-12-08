@@ -1,0 +1,8 @@
+class Box {
+    fun get(): int { return 1; }
+}
+
+fun main(): void {
+    var b: Box;
+    b.get();            // runtime error: System.NullReferenceException
+}

@@ -1,0 +1,9 @@
+class A {}
+class B : A {}
+class C : A {}
+
+fun main(): void {
+    var a: A = C();
+    var ok = a as A;
+    var b = a as B;     // runtime error: System.InvalidCastException
+}

@@ -1,0 +1,12 @@
+class Shape { virtual fun n(): string { return "shape"; } }
+class Circle : Shape { override fun n(): string { return "circle"; } }
+
+fun main(): void {
+    var c = Circle();
+    var s: Shape = true ? c : Shape();  // the derived branch converts to the base type
+    println(s.n());                     // expect: circle
+    var maybe: Circle = false ? c : nil;
+    println(maybe == nil);              // expect: True
+    var l = true ? 1 : 2L;              // int literal adapts to long
+    println(l);                         // expect: 1
+}

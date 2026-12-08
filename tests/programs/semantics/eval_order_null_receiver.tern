@@ -1,0 +1,12 @@
+class Box { var value: int; }
+
+fun sideEffect(): int {
+    println("rhs evaluated");   // expect: rhs evaluated
+    return 1;
+}
+
+fun main(): void {
+    var b: Box = nil;
+    // Like the CLR, the right-hand side is evaluated before the null receiver is dereferenced.
+    b.value = sideEffect();     // runtime error: System.NullReferenceException
+}

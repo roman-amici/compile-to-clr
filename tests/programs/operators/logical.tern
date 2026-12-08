@@ -1,0 +1,27 @@
+fun t(label: string): bool {
+    println(label);
+    return true;
+}
+
+fun f(label: string): bool {
+    println(label);
+    return false;
+}
+
+fun main(): void {
+    println(!true);             // expect: False
+    println(f("a") && t("b"));  // expect: a
+    // expect: False
+    println(t("c") || f("d"));  // expect: c
+    // expect: True
+    println(t("e") && f("g"));  // expect: e
+    // expect: g
+    // expect: False
+    println(true & false);      // expect: False
+    println(true | false);      // expect: True
+    println(true ^ true);       // expect: False
+    println(f("h") & t("i"));   // non-short-circuiting
+    // expect: h
+    // expect: i
+    // expect: False
+}

@@ -1,0 +1,16 @@
+fun main(): void {
+    var a: int = "text";        // error: Cannot convert from 'string' to 'int'.
+    var b: int = 1.5;           // error: Cannot convert from 'double' to 'int'.
+    var c: long = 1;
+    var d: int = c;             // error: Cannot convert from 'long' to 'int'.
+    var one = 1;
+    var e = one + 2.5;          // error: Operator '+' cannot be applied to operands of type 'int' and 'double'.
+    var ok = 1 + 2.5;           // fine: the int literal adapts to double
+    var f = !5;                 // error: Operator '!' cannot be applied to type 'int'.
+    var g = true + 1;           // error: Operator '+' cannot be applied to operands of type 'bool' and 'int'.
+    var h = nil;                // error: Cannot infer a type from 'nil'; add a type annotation.
+    var i = 1 && true;          // error: Operator '&&' cannot be applied to operands of type 'int' and 'bool'.
+    var j = 'a' + 'b';          // error: Operator '+' cannot be applied to operands of type 'char' and 'char'.
+    var k = 1 << 2L;            // error: Operator '<<' cannot be applied to operands of type 'int' and 'long'.
+    var l = 1.5 & 2.5;          // error: Operator '&' cannot be applied to operands of type 'double' and 'double'.
+}

@@ -1,0 +1,9 @@
+fun main(): void {
+    var max = 2147483647;
+    println(max + 1);           // expect: -2147483648
+    var min = -2147483648;
+    println(-min);              // expect: -2147483648
+    var lmax = 9223372036854775807L;
+    println(lmax + 1);          // expect: -9223372036854775808
+    println(65536 * 65536);     // expect: 0
+}

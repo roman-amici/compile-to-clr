@@ -1,0 +1,6 @@
+fun main(): void {
+    var a = 2147483648;         // error: Integer literal is too large for 'int'; add an 'L' suffix to make it a long.
+    var b = 9223372036854775808L; // error: Integer literal is too large for 'long'.
+    var c = [];                 // error: Cannot infer the type of an empty array literal; use 'new T[0]'.
+    var d = [1, "a"];           // error: Cannot convert from 'string' to 'int'.
+}

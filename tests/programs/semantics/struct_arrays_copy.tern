@@ -1,0 +1,17 @@
+struct Pair {
+    var a: int;
+    var b: int;
+}
+
+fun main(): void {
+    var p: Pair;
+    p.a = 1;
+    var arr = [p, p];       // each element is its own copy
+    arr[0].a = 50;
+    println(arr[1].a);      // expect: 1
+    println(p.a);           // expect: 1
+
+    var other = arr;        // the array itself is a reference
+    other[1].b = 7;
+    println(arr[1].b);      // expect: 7
+}

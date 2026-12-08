@@ -1,0 +1,5 @@
+fun main(): void {
+    var start = clock();
+    var end = clock();
+    println(end >= start);  // expect: True
+}

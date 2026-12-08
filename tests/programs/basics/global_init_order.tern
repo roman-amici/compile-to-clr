@@ -1,0 +1,14 @@
+var a: int = trace("a", 1);
+var b: int = trace("b", a + 1);
+
+fun trace(label: string, value: int): int {
+    println(label + "=" + value);
+    return value;
+}
+
+fun main(): void {
+    println("main");
+}
+// expect: a=1
+// expect: b=2
+// expect: main

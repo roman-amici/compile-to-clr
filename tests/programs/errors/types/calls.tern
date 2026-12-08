@@ -1,0 +1,12 @@
+fun two(a: int, b: string): void {}
+fun nothing(): void {}
+
+fun main(): void {
+    two(1);                     // error: 'two' expects 2 argument(s) but got 1.
+    two(1, 2);                  // error: Cannot convert from 'int' to 'string'.
+    var x = nothing();          // error: Cannot initialize a variable with a void expression.
+    var y: int = nothing();     // error: A void expression has no value.
+    sqrt("x");                  // error: Built-in function 'sqrt' cannot be called with arguments (string).
+    sqrt(1.0, 2.0);             // error: Built-in function 'sqrt' does not take 2 argument(s).
+    (1)();                      // error: Only functions, methods and constructors can be called.
+}

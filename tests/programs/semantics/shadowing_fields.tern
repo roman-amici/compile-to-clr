@@ -1,0 +1,24 @@
+var value: int = 100;
+
+class Thing {
+    var value: int;
+
+    fun show(value: int): void {
+        println(value);         // the parameter shadows the field
+        println(this.value);    // the field
+    }
+
+    fun showField(): void {
+        println(value);         // the field shadows the global
+    }
+}
+
+fun main(): void {
+    var t = Thing();
+    t.value = 5;
+    t.show(9);
+    // expect: 9
+    // expect: 5
+    t.showField();              // expect: 5
+    println(value);             // expect: 100
+}

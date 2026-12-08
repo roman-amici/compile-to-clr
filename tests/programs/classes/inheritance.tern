@@ -1,0 +1,54 @@
+class Animal {
+    var name: string;
+
+    init(name: string) {
+        this.name = name;
+    }
+
+    virtual fun sound(): string {
+        return "...";
+    }
+
+    fun speak(): string {
+        return name + " says " + sound();   // virtual call through implicit this
+    }
+}
+
+class Dog : Animal {
+    init(name: string) {
+        super.init(name);
+    }
+
+    override fun sound(): string {
+        return "woof";
+    }
+}
+
+class Puppy : Dog {
+    init() {
+        super.init("puppy");
+    }
+
+    override fun sound(): string {
+        return "yip (not " + super.sound() + ")";
+    }
+}
+
+class Cat : Animal {
+    init() { super.init("cat"); }
+    // inherits sound()
+}
+
+fun main(): void {
+    var animals = [Dog("rex") as Animal, Puppy(), Cat()];
+    for (var i = 0; i < animals.length; i++) {
+        println(animals[i].speak());
+    }
+    // expect: rex says woof
+    // expect: puppy says yip (not woof)
+    // expect: cat says ...
+
+    var a: Animal = Puppy();   // implicit upcast
+    println(a.name);           // inherited field
+    // expect: puppy
+}

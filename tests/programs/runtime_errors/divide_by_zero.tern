@@ -1,0 +1,5 @@
+fun main(): void {
+    println("start");   // expect: start
+    var zero = 0;
+    println(1 / zero);  // runtime error: System.DivideByZeroException
+}

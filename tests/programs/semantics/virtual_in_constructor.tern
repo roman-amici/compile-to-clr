@@ -1,0 +1,24 @@
+class Base {
+    init() {
+        println("Base sees " + describe());  // dispatches to the override, as in C#
+    }
+
+    virtual fun describe(): string { return "base"; }
+}
+
+class Derived : Base {
+    var tag: string;
+
+    init() {
+        tag = "set";
+    }
+
+    override fun describe(): string {
+        return "derived (tag=" + tag + ")";
+    }
+}
+
+fun main(): void {
+    var d = Derived();          // expect: Base sees derived (tag=)
+    println(d.describe());      // expect: derived (tag=set)
+}

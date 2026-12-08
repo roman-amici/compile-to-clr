@@ -1,0 +1,38 @@
+struct Vec {
+    var x: double;
+    var y: double;
+}
+
+struct Rect {
+    var min: Vec;
+    var max: Vec;
+
+    fun width(): double { return max.x - min.x; }
+}
+
+class Holder {
+    var rect: Rect;
+}
+
+fun main(): void {
+    var r: Rect;
+    r.max.x = 5.0;              // nested fields of a variable are assigned in place
+    r.min.x = 1.5;
+    println(r.width());         // expect: 3.5
+
+    var copy = r;
+    copy.max.x = 100.0;         // deep copy: nested struct is copied too
+    println(r.max.x);           // expect: 5
+
+    var h = Holder();
+    h.rect.max.x = 2.0;         // fields of a struct inside a class are assigned in place
+    println(h.rect.width());    // expect: 2
+
+    var arr = new Rect[2];
+    arr[1].max.y = 9.0;         // array elements are storage locations
+    println(arr[1].max.y);      // expect: 9
+
+    var v = arr[1].max;
+    v.y = 0.0;
+    println(arr[1].max.y);      // expect: 9
+}

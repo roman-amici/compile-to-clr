@@ -1,0 +1,16 @@
+fun main(): void {
+    println(12 & 10);          // expect: 8
+    println(12 | 10);          // expect: 14
+    println(12 ^ 10);          // expect: 6
+    println(~0);               // expect: -1
+    println(1 << 4);           // expect: 16
+    println(-16 >> 2);         // expect: -4
+    println(-16 >>> 28);       // expect: 15
+    println(1 << 33);          // shift count is masked to 5 bits
+    // expect: 2
+    println(1L << 40);         // expect: 1099511627776
+    println(-1L >>> 60);       // expect: 15
+    println(0xFF00 & 0x0FF0);  // expect: 3840
+    var x: long = 0xF0L;
+    println(x | 0x0F);         // expect: 255
+}

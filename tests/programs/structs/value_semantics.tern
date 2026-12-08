@@ -1,0 +1,50 @@
+struct Point {
+    var x: int;
+    var y: int;
+
+    init(x: int, y: int) {
+        this.x = x;
+        this.y = y;
+    }
+
+    fun moveBy(dx: int, dy: int): void {
+        x += dx;
+        y += dy;
+    }
+
+    fun toText(): string {
+        return "(" + x + ", " + y + ")";
+    }
+}
+
+fun shift(p: Point): Point {
+    p.moveBy(100, 100);         // modifies the callee's copy only
+    return p;
+}
+
+fun main(): void {
+    var a = Point(1, 2);
+    var b = a;                  // copy
+    b.x = 10;
+    println(a.toText());        // expect: (1, 2)
+    println(b.toText());        // expect: (10, 2)
+
+    a.moveBy(1, 1);             // methods mutate the variable in place
+    println(a.toText());        // expect: (2, 3)
+
+    var c = shift(a);
+    println(a.toText());        // expect: (2, 3)
+    println(c.toText());        // expect: (102, 103)
+
+    var z = Point();            // zero value
+    println(z.toText());        // expect: (0, 0)
+
+    var d: Point;               // default value
+    println(d.toText());        // expect: (0, 0)
+
+    var e: Point;
+    var f: Point;
+    e = f = Point(7, 7);        // assignment results are copies too
+    e.x = 0;
+    println(f.toText());        // expect: (7, 7)
+}

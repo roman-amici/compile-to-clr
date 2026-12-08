@@ -1,0 +1,30 @@
+class Shape {
+    virtual fun name(): string { return "shape"; }
+}
+
+class Circle : Shape {
+    var r: double;
+    override fun name(): string { return "circle"; }
+}
+
+class Square : Shape {
+    override fun name(): string { return "square"; }
+}
+
+fun main(): void {
+    var s: Shape = Circle();
+    println(s is Circle);           // expect: True
+    println(s is Square);           // expect: False
+    println(s is Shape);            // expect: True
+
+    var c = s as Circle;            // checked downcast
+    c.r = 2.0;
+    println(c.r);                   // expect: 2
+    println((c as Shape).name());   // upcasts don't change dispatch
+    // expect: circle
+
+    var none: Shape = nil;
+    println(none is Circle);        // expect: False
+    println((none as Circle) == nil); // casting nil gives nil
+    // expect: True
+}

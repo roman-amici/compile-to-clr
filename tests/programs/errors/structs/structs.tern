@@ -1,0 +1,26 @@
+struct P {
+    var x: int;
+    init() {}                           // error: A struct constructor must have at least one parameter; T() always produces the zero value.
+    virtual fun m(): void {}            // error: Struct methods cannot be 'virtual' or 'override'.
+}
+
+struct Q {
+    var x: int;
+}
+
+struct Self {                           // error: Struct 'Self' contains itself by value through its fields.
+    var inner: Self;
+}
+
+fun makeQ(): Q { return Q(); }
+
+fun main(): void {
+    var a = Q();
+    var b = Q();
+    var same = a == b;                  // error: Operator '==' cannot be applied to structs; compare their fields instead.
+    makeQ().x = 5;                      // error: Cannot assign to a field of a temporary struct value; store it in a variable first.
+    var n: Q = nil;                     // error: Cannot convert from 'nil' to 'Q'.
+    var c = Q(1);                       // error: Struct 'Q' has no 'init'; it can only be created with 'Q()'.
+    print(a);                           // error: Built-in function 'print' cannot be called with arguments (Q).
+    var s = "q" + a;                    // error: Cannot concatenate a value of type 'Q' to a string.
+}

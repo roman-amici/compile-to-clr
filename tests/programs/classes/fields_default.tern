@@ -1,0 +1,20 @@
+class Node {
+    var value: int;
+    var next: Node;
+    var label: string;
+    var weight: double;
+    var flag: bool;
+}
+
+fun main(): void {
+    var n = Node();
+    println(n.value);           // expect: 0
+    println(n.next == nil);     // expect: True
+    println(n.label == nil);    // expect: True
+    println(n.weight);          // expect: 0
+    println(n.flag);            // expect: False
+
+    n.next = Node();
+    n.next.value = 5;
+    println(n.next.value);      // expect: 5
+}

@@ -1,0 +1,6 @@
+/* A block comment
+   spanning lines */
+fun main(): void {
+    // a line comment
+    println(1 /* inline */ + 2); // expect: 3
+}

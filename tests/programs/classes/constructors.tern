@@ -1,0 +1,45 @@
+class Base {
+    var log: string;
+
+    init() {
+        log = "base";
+        println("Base.init");
+    }
+}
+
+class Derived : Base {
+    init() {                    // implicit super.init() runs first
+        println("Derived.init");
+        log = log + ",derived";
+    }
+}
+
+class Implicit : Derived {      // no init: a parameterless one is synthesized
+}
+
+class WithArgs {
+    var x: int;
+    init(x: int) {
+        this.x = x;
+        if (x < 0) return;      // a bare return is allowed in a constructor
+        println("positive");
+    }
+}
+
+class ChildWithArgs : WithArgs {
+    init(a: int, b: int) {
+        super.init(a * b);
+    }
+}
+
+fun main(): void {
+    var d = Implicit();
+    // expect: Base.init
+    // expect: Derived.init
+    println(d.log);             // expect: base,derived
+
+    var w = ChildWithArgs(2, 3); // expect: positive
+    println(w.x);               // expect: 6
+    var n = WithArgs(-1);
+    println(n.x);               // expect: -1
+}

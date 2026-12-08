@@ -1,0 +1,6 @@
+class Box { var value: int; }
+
+fun main(): void {
+    var b: Box = nil;
+    println(b.value);   // runtime error: System.NullReferenceException
+}

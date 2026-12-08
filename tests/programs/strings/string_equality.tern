@@ -1,0 +1,10 @@
+fun build(): string {
+    var s = "";
+    for (var i = 0; i < 3; i++) s += "a";
+    return s;
+}
+
+fun main(): void {
+    // Strings are compared by value, not by reference.
+    println(build() == "aaa"); // expect: True
+}

@@ -1,0 +1,29 @@
+fun main(): void {
+    var a: int = 1;
+    var b = 2;              // inferred int
+    var c: double;          // default value
+    var s: string;          // default nil
+    var flag: bool;
+    var ch: char;
+    println(a + b);         // expect: 3
+    println(c);             // expect: 0
+    println(s == nil);      // expect: True
+    println(flag);          // expect: False
+    println(ch == '\0');    // expect: True
+
+    a = b = 5;
+    println(a);             // expect: 5
+    println(b);             // expect: 5
+
+    var x = 1;
+    {
+        var x = 2;          // shadowing in a nested block is allowed
+        println(x);         // expect: 2
+    }
+    println(x);             // expect: 1
+
+    var l: long = 5;        // int literals adapt to long and double
+    var d: double = 3;
+    println(l);             // expect: 5
+    println(d / 2);         // expect: 1.5
+}

@@ -1,0 +1,14 @@
+fun main(): void {
+    println(sqrt(16.0));        // expect: 4
+    println(sqrt(2));           // int literal adapts to double
+    // expect: 1.4142135623730951
+    println(pow(2.0, 10.0));    // expect: 1024
+    println(floor(2.7));        // expect: 2
+    println(ceil(2.1));         // expect: 3
+    println(abs(-5));           // expect: 5
+    println(abs(-5.5));         // expect: 5.5
+    println(abs(-5L));          // expect: 5
+    println(min(3, 8));         // expect: 3
+    println(max(3.5, 8.25));    // expect: 8.25
+    println(max(2L, 1L));       // expect: 2
+}

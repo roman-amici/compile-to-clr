@@ -1,0 +1,32 @@
+fun main(): void {
+    var c = 'b';
+    switch (c) {
+        case 'a': println("A");
+        case 'b': println("B");     // expect: B
+    }
+
+    var s = "green";
+    switch (s) {
+        case "red": println(1);
+        case "green": println(2);   // expect: 2
+        default: println(3);
+    }
+
+    var l = 5000000000L;
+    switch (l) {
+        case 1: println("small");   // int literal labels adapt to long
+        case 5000000000L: println("big"); // expect: big
+    }
+
+    var none: string = nil;
+    switch (none) {
+        case "x": println("x");
+        default: println("default for nil"); // expect: default for nil
+    }
+
+    switch (3) {
+        default:
+            var x = 10;     // each section has its own scope
+            println(x);     // expect: 10
+    }
+}

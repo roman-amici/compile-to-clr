@@ -1,0 +1,17 @@
+fun t(n: int): int {
+    print(n);
+    return n;
+}
+
+fun three(a: int, b: int, c: int): int {
+    return a * 100 + b * 10 + c;
+}
+
+fun main(): void {
+    // Arguments and operands are evaluated left to right.
+    var r = three(t(1), t(2), t(3));
+    println();          // expect: 123
+    println(r);         // expect: 123
+    println(t(4) - t(5));
+    // expect: 45-1
+}

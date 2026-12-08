@@ -1,0 +1,4 @@
+fun main(): void {
+    var x = 1 // error: After '1': Expected ';' after variable declaration.
+    println(x);
+}

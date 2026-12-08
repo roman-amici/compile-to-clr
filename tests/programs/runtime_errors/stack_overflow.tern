@@ -1,0 +1,7 @@
+fun forever(n: int): int {
+    return forever(n + 1); // runtime error: System.StackOverflowException
+}
+
+fun main(): void {
+    forever(0);
+}

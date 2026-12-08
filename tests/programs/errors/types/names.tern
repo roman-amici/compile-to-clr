@@ -1,0 +1,13 @@
+fun helper(): int { return 1; }
+
+fun main(): void {
+    println(missing);           // error: Undefined variable 'missing'.
+    nothing();                  // error: Undefined function 'nothing'.
+    var f = helper;             // error: Function 'helper' must be called; functions are not values.
+    var p = println;            // error: Built-in function 'println' must be called; functions are not values.
+    var x = x;                  // error: Cannot read local variable 'x' in its own initializer.
+    var y = 1;
+    var y = 2;                  // error: A variable named 'y' is already declared in this scope.
+    y();                        // error: 'y' is a variable, not a function; functions are not values.
+    var t: Missing;             // error: Unknown type 'Missing'.
+}

@@ -1,0 +1,13 @@
+fun main(): void {
+    var d = 1.5;
+    switch (d) {}               // error: Cannot switch on a value of type 'double'; use int, long, char or string.
+    var n = 2;
+    switch (n) {
+        case 1: println(1);
+        case 1: println(2);     // error: Duplicate case label '1'.
+        case "x": println(3);   // error: Case label of type 'string' does not match switch type 'int'.
+        case n: println(4);     // error: A case label must be a literal constant.
+        default: println(5);
+        default: println(6);    // error: A switch can only have one 'default' section.
+    }
+}

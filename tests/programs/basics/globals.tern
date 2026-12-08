@@ -1,0 +1,18 @@
+var counter: int = 10;
+var name = "tern";
+var doubled: int = counter * 2;   // may use earlier globals
+var unset: int;
+
+fun bump(): void {
+    counter = counter + 1;
+}
+
+fun main(): void {
+    println(counter);   // expect: 10
+    bump();
+    bump();
+    println(counter);   // expect: 12
+    println(name);      // expect: tern
+    println(doubled);   // expect: 20
+    println(unset);     // expect: 0
+}

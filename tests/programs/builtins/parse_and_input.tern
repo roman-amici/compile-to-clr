@@ -1,0 +1,9 @@
+fun main(): void {
+    var line = readLine();      // stdin: 21
+    var n = parseInt(line);
+    println(n * 2);             // expect: 42
+    println(parseDouble("2.5") + 1.0); // expect: 3.5
+    println(parseLong("9000000000")); // expect: 9000000000
+    println(readLine() == nil); // at end of input readLine returns nil
+    // expect: True
+}

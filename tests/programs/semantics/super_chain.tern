@@ -1,0 +1,22 @@
+class A {
+    virtual fun name(): string { return "A"; }
+}
+
+class B : A {
+    // does not override name()
+}
+
+class C : B {
+    override fun name(): string { return "C>" + super.name(); } // finds A.name through B
+}
+
+class D : C {
+    override fun name(): string { return "D>" + super.name(); }
+}
+
+fun main(): void {
+    var x: A = D();
+    println(x.name());      // expect: D>C>A
+    var b: B = C();
+    println(b.name());      // expect: C>A
+}

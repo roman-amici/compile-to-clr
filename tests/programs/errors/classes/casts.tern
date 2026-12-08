@@ -1,0 +1,14 @@
+class A {}
+class B : A {}
+class C {}
+
+fun main(): void {
+    var a: A = A();
+    var b: B = a;                       // error: Cannot convert from 'A' to 'B'.
+    var c = a as C;                     // error: Cannot convert type 'A' to 'C'.
+    var d = a is C;                     // error: A 'A' can never be a 'C'.
+    var e = 1 is A;                     // error: 'is' requires a class instance, not a value of type 'int'.
+    var f = "s" as int;                 // error: Cannot convert type 'string' to 'int'.
+    var g = a == C();                   // error: Operator '==' cannot be applied to operands of type 'A' and 'C'.
+    var h = true as int;                // error: Cannot convert type 'bool' to 'int'.
+}

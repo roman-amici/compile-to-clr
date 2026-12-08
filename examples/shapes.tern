@@ -1,0 +1,83 @@
+// A tour of the language: classes, inheritance, structs, arrays, switch.
+
+class Shape {
+    var name: string;
+
+    init(name: string) {
+        this.name = name;
+    }
+
+    virtual fun area(): double {
+        return 0.0;
+    }
+
+    fun describe(): string {
+        return name + " with area " + area();
+    }
+}
+
+class Circle : Shape {
+    var radius: double;
+
+    init(radius: double) {
+        super.init("circle");
+        this.radius = radius;
+    }
+
+    override fun area(): double {
+        return 3.14159 * radius * radius;
+    }
+}
+
+class Rect : Shape {
+    var size: Size;
+
+    init(w: double, h: double) {
+        super.init("rect");
+        size.w = w;
+        size.h = h;
+    }
+
+    override fun area(): double {
+        return size.w * size.h;
+    }
+}
+
+struct Size {
+    var w: double;
+    var h: double;
+}
+
+fun largest(shapes: Shape[]): Shape {
+    var best: Shape = nil;
+    for (var i = 0; i < shapes.length; i++) {
+        if (best == nil || shapes[i].area() > best.area()) best = shapes[i];
+    }
+    return best;
+}
+
+fun main(): void {
+    var shapes = [Circle(1.0) as Shape, Rect(2.0, 3.0), Circle(0.5)];
+    for (var i = 0; i < shapes.length; i++) {
+        println(shapes[i].describe());
+    }
+
+    var big = largest(shapes);
+    println("largest: " + big.name);
+
+    if (big is Rect) {
+        var r = big as Rect;
+        var copy = r.size;      // structs are copied
+        copy.w = 100.0;
+        println("still " + r.size.w);
+    }
+
+    for (var n = 1; n <= 15; n++) {
+        switch (n % 15) {
+            case 0: println("FizzBuzz");
+            case 3, 6, 9, 12: println("Fizz");
+            case 5, 10: println("Buzz");
+            default: println(n);
+        }
+    }
+}
