@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Tern.Cli/Tern.Cli.csproj" />
+    <Project Path="src/Tern.CLR/Tern.CLR.csproj" />
     <Project Path="src/Tern.Frontend/Tern.Frontend.csproj" />
     <Project Path="src/Tern.Interpreter/Tern.Interpreter.csproj" />
   </Folder>

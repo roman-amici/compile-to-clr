@@ -1,5 +1,6 @@
 using System.Globalization;
 using Tern;
+using Tern.CLR;
 using Tern.Interpreter;
 using Tern.Semantics;
 
@@ -72,6 +73,14 @@ switch (command)
             return ExitRuntimeError;
         }
 
+    case "clr":
+        var programOut = new StreamWriter(Console.OpenStandardOutput());
+
+        ProgramWriter.WriteProgram(compilation.Program!, programOut);
+        programOut.Flush();
+
+        return 0;
+
     default:
         PrintUsage();
         return ExitUsage;
@@ -96,5 +105,6 @@ static void PrintUsage()
           check   Type-check only
           tokens  Print the token stream
           ast     Print the type-checked (bound) tree
+          clr     Print the .il output for the program
         """);
 }

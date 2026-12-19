@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Tern.Frontend\Tern.Frontend.csproj" />
     <ProjectReference Include="..\Tern.Interpreter\Tern.Interpreter.csproj" />
+    <ProjectReference Include="..\Tern.CLR\Tern.CLR.csproj" />
   </ItemGroup>
 </Project>

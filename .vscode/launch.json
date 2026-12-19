@@ -1,0 +1,47 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "C#: Launch Startup Project",
+            "type": "dotnet",
+            "request": "launch",
+            "__csdevkitLaunchStartupProject": true
+        },
+        {
+            "name": "C#: Tern.Cli",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/src/Tern.Cli/Tern.Cli.csproj",
+            "launchProfileName": "tern",
+            "launchConfigurationId": "tern"
+        },
+        {
+            "name": "Tern.Cli: clr hello.tern",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build Tern.Cli",
+            "program": "${workspaceFolder}/src/Tern.Cli/bin/Debug/net10.0/tern.dll",
+            "args": ["clr", "${workspaceFolder}/examples/hello.tern"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "stopAtEntry": false
+        },
+        {
+            "name": "C#: Tern.Tests",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/tests/Tern.Tests/Tern.Tests.csproj",
+            "launchProfileName": "Tern.Tests",
+            "launchConfigurationId": "Tern.Tests"
+        },
+        {
+            "name": "C#: Debug Active File",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${file}",
+        }
+    ]
+}
