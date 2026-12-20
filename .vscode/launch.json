@@ -24,7 +24,10 @@
             "request": "launch",
             "preLaunchTask": "build Tern.Cli",
             "program": "${workspaceFolder}/src/Tern.Cli/bin/Debug/net10.0/tern.dll",
-            "args": ["clr", "${workspaceFolder}/examples/hello.tern"],
+            "args": [
+                "clr",
+                "${workspaceFolder}/examples/function-calling.tern"
+            ],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "stopAtEntry": false

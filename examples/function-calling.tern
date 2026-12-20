@@ -1,0 +1,12 @@
+fun bark(): void {
+    println("woof");
+}
+
+fun meow(): void {
+    println("meow");
+}
+
+fun main(): void {
+    bark();
+    meow();
+}

@@ -1,4 +1,5 @@
 ﻿using System.Reflection.Metadata;
+using System.Text;
 using Tern.Semantics;
 
 namespace Tern.CLR;
@@ -50,14 +51,50 @@ public abstract class IdlWriter
     public Dictionary<TypeSymbol, TypeReference> TypeNames { get; }
     public Dictionary<Type, FunctionReference> BuiltinStatics { get; }
 
-    public TextWriter Writer { get; }
+    public TextWriter Writer { get; protected init; }
+}
 
+// Keep this as a reference type so that we can easily pass it to children in a mutable manner
+public class FunctionBodyState
+{
+    public Dictionary<VariableSymbol, int> LocalSlots { get; } = new();
+    public Dictionary<VariableSymbol, int> ParameterSlots { get; } = new();
+
+    public int MaxStackDepth { get; set; }
+    public int CurrentStackDepth
+    {
+        get => field;
+        set
+        {
+            field = value;
+            MaxStackDepth = Math.Max(MaxStackDepth, field);
+        }
+    }
+
+    // In the order they appear
+    public List<LocalSymbol> Locals { get; } = new();
+}
+
+public abstract class FunctionBodyWriter : IdlWriter
+{
+    protected FunctionBodyWriter(FunctionBodyWriter parent) : base(parent)
+    {
+        FunctionState = parent.FunctionState;
+    }
+
+    protected FunctionBodyWriter(IdlWriter parent) : base(parent)
+    {
+        FunctionState = new FunctionBodyState();
+    }
+
+    // Presented in the order they appear
+    public FunctionBodyState FunctionState { get; }
 
 }
 
-public class ExpressionWriter : IdlWriter, IBoundExprVisitor<object?>
+public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 {
-    public ExpressionWriter(IdlWriter parent) : base(parent)
+    public ExpressionWriter(FunctionBodyWriter parent) : base(parent)
     {
     }
 
@@ -134,9 +171,15 @@ public class ExpressionWriter : IdlWriter, IBoundExprVisitor<object?>
 
     public object? VisitCall(BoundCall expr)
     {
+        var depthBefore = FunctionState.CurrentStackDepth;
         foreach (var arg in expr.Arguments)
         {
             arg.Accept(this);
+        }
+        FunctionState.CurrentStackDepth = depthBefore;
+        if (expr.Function.ReturnType != TypeSymbol.Void)
+        {
+            FunctionState.CurrentStackDepth++;
         }
 
         Writer.Write("call ");
@@ -184,11 +227,14 @@ public class ExpressionWriter : IdlWriter, IBoundExprVisitor<object?>
             throw new InvalidOperationException("Value shouldn't be null?");
         }
 
+        FunctionState.CurrentStackDepth++;
         if (expr.Type == TypeSymbol.Int)
         {
+
             Writer.WriteLoadConstant("i4", expr.Value!.ToString()!);
             return null;
         }
+
         if (expr.Type == TypeSymbol.String)
         {
             Writer.WriteLoadString(expr.Value!.ToString()!);
@@ -234,10 +280,15 @@ public class ExpressionWriter : IdlWriter, IBoundExprVisitor<object?>
     }
 }
 
-public class StatementWriter : IdlWriter, IBoundStmtVisitor<object?>
+public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
 {
-    public StatementWriter(IdlWriter parent) : base(parent)
+    public StatementWriter(FunctionBodyWriter parent) : base(parent)
     {
+    }
+
+    public StatementWriter(IdlWriter parent, IEnumerable<ParameterSymbol> parameters, TextWriter buffer) : base(parent)
+    {
+        Writer = buffer;
     }
 
     public object? VisitBlock(BoundBlock stmt)
@@ -320,6 +371,13 @@ public class ProgramWriter : IdlWriter
 {
     private BoundProgram Program { get; }
 
+    private static TypeReference ProgramType = new TypeReference()
+    {
+        AssemblyName = string.Empty,
+        Namespace = string.Empty,
+        TypeName = "Program"
+    };
+
     public static void WriteProgram(BoundProgram program, TextWriter writer)
     {
         _ = new ProgramWriter(program, writer);
@@ -388,10 +446,27 @@ public class ProgramWriter : IdlWriter
 
     }
 
+    private void AddStaticFunctions()
+    {
+        foreach (var func in Program.Functions)
+        {
+            FunctionNames.Add(func, new FunctionReference
+            {
+                StaticClass = ProgramType,
+                FunctionName = func.Name,
+                ReturnType = TypeNames[func.ReturnType],
+                ParameterTypes = func.Parameters
+                    .Select(x => TypeNames[x.Type])
+                    .ToArray()
+            });
+        }
+    }
+
     private void AddDefinitions()
     {
         AddTypes();
         AddBuiltinFunctions();
+        AddStaticFunctions();
     }
 
     private void WriteType(TypeSymbol type)
@@ -400,7 +475,14 @@ public class ProgramWriter : IdlWriter
         Writer.WriteTypeReference(typeName);
     }
 
-    private void WriteStaticMethods()
+    private void WriteVariableList(IEnumerable<VariableSymbol> variables)
+    {
+        Writer.Write("(");
+        Writer.Write(string.Join(",", variables.Select(x => $"{TypeNames[x.Type]} {x.Name}")));
+        Writer.Write(")");
+    }
+
+    private void WriteStaticFunctions()
     {
         foreach (var function in Program.Functions)
         {
@@ -408,12 +490,7 @@ public class ProgramWriter : IdlWriter
             WriteType(function.ReturnType);
             Writer.Write(" ");
             Writer.Write(function.Name);
-            Writer.Write("(");
-            foreach (var argument in function.Parameters)
-            {
-                // TODO: Write arguments
-            }
-            Writer.Write(")");
+            WriteVariableList(function.Parameters);
             Writer.Write(" cil managed");
 
             Writer.Write(Environment.NewLine);
@@ -422,24 +499,26 @@ public class ProgramWriter : IdlWriter
             if (function == Program.Main)
             {
                 Writer.WriteLine(".entrypoint");
-                Writer.WriteLine(".maxstack 8");
             }
-
-            var block = new StatementWriter(this);
 
             if (function.Body != null)
             {
-                function.Body.Accept(block);
+                var functionBuffer = new StringWriter();
+                var block = new StatementWriter(this, function.Parameters, functionBuffer);
 
+                function.Body.Accept(block);
+                Writer.WriteLine($".maxstack {block.FunctionState.MaxStackDepth}");
+                Writer.Write(".locals init ");
+                WriteVariableList(block.FunctionState.Locals);
+                Writer.Write(Environment.NewLine);
+
+                Writer.Write(functionBuffer);
             }
 
             // TODO: Potentially a double ret
             Writer.WriteLine("ret");
-
             Writer.WriteLine("}");
-
         }
-
     }
 
     private void WriteAssembly()
@@ -450,11 +529,12 @@ public class ProgramWriter : IdlWriter
         Writer.WriteLine(".assembly ProgramIL {}");
         Writer.WriteLine(".module ProgramIL.dll");
 
-        Writer.WriteLine(".class public auto ansi abstract sealed beforefieldinit Program");
-        Writer.WriteLine("extends ");
+        Writer.WriteLine(".class public auto ansi abstract sealed beforefieldinit ");
+        Writer.WriteTypeReference(ProgramType);
+        Writer.WriteLine(" extends ");
         Writer.WriteTypeReference(TypeNames[TypeSymbol.Object]);
         Writer.WriteLine("{");
-        WriteStaticMethods();
+        WriteStaticFunctions();
         Writer.WriteLine("}");
     }
 }
