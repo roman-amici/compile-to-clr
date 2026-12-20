@@ -1,38 +1,65 @@
-﻿using System.Linq.Expressions;
-using System.Numerics;
-using System.Reflection.Metadata;
-using System.Text.RegularExpressions;
+﻿using System.Reflection.Metadata;
 using Tern.Semantics;
 
 namespace Tern.CLR;
 
 public struct MethodReference
 {
-    public required string Namespace { get; init; }
-    public required string MethodName { get; init; }
+    FunctionReference FunctionDefinition { get; init; }
+    // Other stuff
 }
 
 public struct FunctionReference
 {
-    public required string Namespace { get; init; }
+    public required TypeReference StaticClass { get; init; }
     public required string FunctionName { get; init; }
+    public required TypeReference ReturnType { get; init; }
+    public required TypeReference[] ParameterTypes { get; init; }
 }
 
 public struct TypeReference
 {
+    public required string AssemblyName { get; init; }
     public required string Namespace { get; init; }
     public required string TypeName { get; set; }
 }
 
-public class ExpressionWriter : IBoundExprVisitor<object?>
+public abstract class IdlWriter
 {
-    // TODO: Base class which holds global state
-    public required Dictionary<MethodSymbol, MethodReference> MethodNames { get; init; }
-    public required Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; init; }
-    public required Dictionary<TypeSymbol, TypeReference> TypeNames { get; init; }
-    public required Dictionary<Type, FunctionReference> BuiltinStatic { get; init; }
+    protected IdlWriter(IdlWriter parent)
+    {
+        MethodNames = parent.MethodNames;
+        FunctionNames = parent.FunctionNames;
+        TypeNames = parent.TypeNames;
+        BuiltinStatics = parent.BuiltinStatics;
+        Writer = parent.Writer;
+    }
 
-    public required TextWriter Writer { get; init; }
+    protected IdlWriter(TextWriter writer)
+    {
+        MethodNames = [];
+        FunctionNames = [];
+        TypeNames = [];
+        BuiltinStatics = [];
+        Writer = writer;
+    }
+
+    // All global references
+    public Dictionary<MethodSymbol, MethodReference> MethodNames { get; }
+    public Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; }
+    public Dictionary<TypeSymbol, TypeReference> TypeNames { get; }
+    public Dictionary<Type, FunctionReference> BuiltinStatics { get; }
+
+    public TextWriter Writer { get; }
+
+
+}
+
+public class ExpressionWriter : IdlWriter, IBoundExprVisitor<object?>
+{
+    public ExpressionWriter(IdlWriter parent) : base(parent)
+    {
+    }
 
     public object? VisitArrayCreation(BoundArrayCreation expr)
     {
@@ -82,7 +109,7 @@ public class ExpressionWriter : IBoundExprVisitor<object?>
             throw new NotImplementedException("Method builtins not accepted");
         }
 
-        var func = BuiltinStatic[expr.Method.DeclaringType!];
+        var func = BuiltinStatics[expr.Method.DeclaringType!];
 
         // TODO: Remove duplication with regular call
 
@@ -93,32 +120,7 @@ public class ExpressionWriter : IBoundExprVisitor<object?>
 
         Writer.Write("call ");
 
-        WriteType(expr.Type);
-        Writer.Write(" ");
-
         Writer.WriteFunctionReference(func);
-
-        if (expr.Arguments.Count == 0)
-        {
-            Writer.Write("()");
-        }
-        else if (expr.Arguments.Count == 1)
-        {
-            Writer.Write("(");
-            WriteType(expr.Arguments[0].Type);
-        }
-        else
-        {
-            Writer.Write("(");
-            for (var i = 0; i < expr.Arguments.Count - 1; i++)
-            {
-                WriteType(expr.Arguments[0].Type);
-                Writer.Write(",");
-            }
-
-            WriteType(expr.Arguments[expr.Arguments.Count - 1].Type);
-        }
-        Writer.Write(")");
         Writer.Write(Environment.NewLine);
 
         return null;
@@ -139,32 +141,7 @@ public class ExpressionWriter : IBoundExprVisitor<object?>
 
         Writer.Write("call ");
         var func = FunctionNames[expr.Function];
-        WriteType(expr.Type);
-        Writer.Write(" ");
-
         Writer.WriteFunctionReference(func);
-
-        if (expr.Arguments.Count == 0)
-        {
-            Writer.Write("()");
-        }
-        else if (expr.Arguments.Count == 1)
-        {
-            Writer.Write("(");
-            WriteType(expr.Arguments[0].Type);
-        }
-        else
-        {
-            Writer.Write("(");
-            for (var i = 0; i < expr.Arguments.Count - 1; i++)
-            {
-                WriteType(expr.Arguments[0].Type);
-                Writer.Write(",");
-            }
-
-            WriteType(expr.Arguments[expr.Arguments.Count - 1].Type);
-            Writer.Write(")");
-        }
         Writer.Write(Environment.NewLine);
 
         return null;
@@ -257,14 +234,11 @@ public class ExpressionWriter : IBoundExprVisitor<object?>
     }
 }
 
-public class StatementWriter : IBoundStmtVisitor<object?>
+public class StatementWriter : IdlWriter, IBoundStmtVisitor<object?>
 {
-    public required Dictionary<MethodSymbol, MethodReference> MethodNames { get; init; }
-    public required Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; init; }
-    public required Dictionary<TypeSymbol, TypeReference> TypeNames { get; init; }
-    public required Dictionary<Type, FunctionReference> BuiltinStatic { get; init; }
-
-    public required TextWriter Writer { get; init; }
+    public StatementWriter(IdlWriter parent) : base(parent)
+    {
+    }
 
     public object? VisitBlock(BoundBlock stmt)
     {
@@ -295,14 +269,7 @@ public class StatementWriter : IBoundStmtVisitor<object?>
 
     public object? VisitExpressionStatement(BoundExpressionStatement stmt)
     {
-        var visitor = new ExpressionWriter()
-        {
-            Writer = Writer,
-            FunctionNames = FunctionNames,
-            MethodNames = MethodNames,
-            TypeNames = TypeNames,
-            BuiltinStatic = BuiltinStatic,
-        };
+        var visitor = new ExpressionWriter(this);
 
         stmt.Expression.Accept(visitor);
 
@@ -321,14 +288,7 @@ public class StatementWriter : IBoundStmtVisitor<object?>
 
     public object? VisitReturn(BoundReturn stmt)
     {
-        var visitor = new ExpressionWriter()
-        {
-            Writer = Writer,
-            FunctionNames = FunctionNames,
-            MethodNames = MethodNames,
-            TypeNames = TypeNames,
-            BuiltinStatic = BuiltinStatic,
-        };
+        var visitor = new ExpressionWriter(this);
 
         if (stmt.Value != null)
         {
@@ -356,15 +316,8 @@ public class StatementWriter : IBoundStmtVisitor<object?>
     }
 }
 
-public class ProgramWriter
+public class ProgramWriter : IdlWriter
 {
-    private Dictionary<MethodSymbol, MethodReference> MethodNames { get; } = new();
-    private Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; } = new();
-    private Dictionary<TypeSymbol, TypeReference> TypeNames { get; } = new();
-    private Dictionary<Type, FunctionReference> BuiltinStatic { get; } = new();
-
-    private TextWriter Writer { get; }
-
     private BoundProgram Program { get; }
 
     public static void WriteProgram(BoundProgram program, TextWriter writer)
@@ -372,22 +325,42 @@ public class ProgramWriter
         _ = new ProgramWriter(program, writer);
     }
 
+    private ProgramWriter(BoundProgram program, TextWriter writer) : base(writer)
+    {
+        Program = program;
+
+        AddDefinitions();
+        WriteAssembly();
+    }
+
     private void AddTypes()
     {
         TypeNames.Add(TypeSymbol.Int, new TypeReference
         {
+            AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "int32"
         });
+
         TypeNames.Add(TypeSymbol.String, new TypeReference
         {
+            AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "string"
         });
+
         TypeNames.Add(TypeSymbol.Void, new TypeReference
         {
+            AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "void"
+        });
+
+        TypeNames.Add(TypeSymbol.Object, new TypeReference
+        {
+            AssemblyName = "System.Runtime",
+            Namespace = "System",
+            TypeName = "Object"
         });
 
         foreach (var type in Program.Types)
@@ -398,10 +371,19 @@ public class ProgramWriter
 
     private void AddBuiltinFunctions()
     {
-        BuiltinStatic.Add(typeof(Console), new FunctionReference
+        BuiltinStatics.Add(typeof(Console), new FunctionReference
         {
+            StaticClass = new TypeReference
+            {
+                AssemblyName = "System.Console",
+                Namespace = "System",
+                TypeName = "Console"
+            },
             FunctionName = "WriteLine",
-            Namespace = "System.Console"
+            ReturnType = TypeNames[TypeSymbol.Void],
+            ParameterTypes = [
+                TypeNames[TypeSymbol.String]
+            ]
         });
 
     }
@@ -443,14 +425,7 @@ public class ProgramWriter
                 Writer.WriteLine(".maxstack 8");
             }
 
-            var block = new StatementWriter()
-            {
-                Writer = Writer,
-                BuiltinStatic = BuiltinStatic,
-                FunctionNames = FunctionNames,
-                MethodNames = MethodNames,
-                TypeNames = TypeNames
-            };
+            var block = new StatementWriter(this);
 
             if (function.Body != null)
             {
@@ -476,19 +451,10 @@ public class ProgramWriter
         Writer.WriteLine(".module ProgramIL.dll");
 
         Writer.WriteLine(".class public auto ansi abstract sealed beforefieldinit Program");
-        Writer.WriteLine("extends [System.Runtime]System.Object");
+        Writer.WriteLine("extends ");
+        Writer.WriteTypeReference(TypeNames[TypeSymbol.Object]);
         Writer.WriteLine("{");
         WriteStaticMethods();
         Writer.WriteLine("}");
-    }
-
-    private ProgramWriter(BoundProgram program, TextWriter writer)
-    {
-        Writer = writer;
-        Program = program;
-
-        AddDefinitions();
-
-        WriteAssembly();
     }
 }

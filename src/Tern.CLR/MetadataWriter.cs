@@ -9,26 +9,39 @@ public static class MetadataWriter
 
     public static void WriteTypeReference(this TextWriter writer, TypeReference reference)
     {
+        if (!string.IsNullOrEmpty(reference.AssemblyName))
+        {
+            writer.Write($"[{reference.AssemblyName}]");
+        }
         if (!string.IsNullOrEmpty(reference.Namespace))
         {
-            writer.Write($"{reference.Namespace}.{reference.TypeName}");
+            writer.Write($"{reference.Namespace}.");
         }
-        else
-        {
-            writer.Write(reference.TypeName);
-        }
+
+        writer.Write(reference.TypeName);
+
     }
 
     public static void WriteFunctionReference(this TextWriter writer, FunctionReference reference)
     {
-        if (!string.IsNullOrEmpty(reference.Namespace))
+        writer.WriteTypeReference(reference.ReturnType);
+        writer.Write(" ");
+        writer.WriteTypeReference(reference.StaticClass);
+        writer.Write("::");
+        writer.Write(reference.FunctionName);
+        writer.Write("(");
+
+        if (reference.ParameterTypes.Length > 0)
         {
-            writer.Write($"[{reference.Namespace}]{reference.Namespace}::{reference.FunctionName}");
+            writer.WriteTypeReference(reference.ParameterTypes[0]);
         }
-        else
+
+        foreach (var typeRef in reference.ParameterTypes.Skip(1))
         {
-            writer.Write(reference.FunctionName);
+            writer.Write(",");
+            writer.WriteTypeReference(typeRef);
         }
+        writer.Write(")");
     }
 
     public static void WriteLoadConstant(this TextWriter writer, string typeSymbol, string value)
