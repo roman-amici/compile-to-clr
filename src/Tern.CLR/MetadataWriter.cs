@@ -2,9 +2,29 @@ namespace Tern.CLR;
 
 public static class MetadataWriter
 {
+    public static void WriteBrTrue(this TextWriter writer, string label)
+    {
+        writer.WriteLine($"brtrue {label}");
+    }
+
+    public static void WriteBrFalse(this TextWriter writer, string label)
+    {
+        writer.WriteLine($"brfalse {label}");
+    }
+
     public static void WriteAdd(this TextWriter writer)
     {
         writer.WriteLine("add");
+    }
+
+    public static void WriteBranch(this TextWriter writer, string label)
+    {
+        writer.WriteLine($"br {label}");
+    }
+
+    public static void WritePop(this TextWriter writer)
+    {
+        writer.WriteLine("pop");
     }
 
     public static void WriteSub(this TextWriter writer)

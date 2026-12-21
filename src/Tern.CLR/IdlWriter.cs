@@ -68,6 +68,7 @@ public class FunctionBodyState
 {
     public Dictionary<VariableSymbol, int> LocalSlots { get; } = new();
     public Dictionary<VariableSymbol, int> ParameterSlots { get; } = new();
+    public Dictionary<BoundLabel, string> LoopLabels { get; } = new();
 
     public int MaxStackDepth { get; set; }
     public int CurrentStackDepth
@@ -76,6 +77,10 @@ public class FunctionBodyState
         set
         {
             field = value;
+            if (field < 0)
+            {
+                throw new InvalidOperationException("Stack depth is less than 0");
+            }
             MaxStackDepth = Math.Max(MaxStackDepth, field);
         }
     }
@@ -87,6 +92,19 @@ public class FunctionBodyState
     public int NextLabelIndex()
     {
         return labelIndex++;
+    }
+
+    public string AddLoopLabel(BoundLabel label, string prefix)
+    {
+        var ilLabel = NextLabel(prefix);
+        LoopLabels.Add(label, prefix);
+
+        return ilLabel;
+    }
+
+    public string NextLabel(string prefix)
+    {
+        return $"{prefix}_{NextLabelIndex()}";
     }
 }
 
@@ -104,6 +122,24 @@ public abstract class FunctionBodyWriter : IdlWriter
 
     // Presented in the order they appear
     public FunctionBodyState FunctionState { get; }
+
+    public void Pop()
+    {
+        Writer.WritePop();
+        FunctionState.CurrentStackDepth--;
+    }
+
+    public void BrFalse(string label)
+    {
+        Writer.WriteBrFalse(label);
+        FunctionState.CurrentStackDepth--;
+    }
+
+    public void BrTrue(string label)
+    {
+        Writer.WriteBrTrue(label);
+        FunctionState.CurrentStackDepth--;
+    }
 }
 
 public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
@@ -228,6 +264,8 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
         var func = BuiltinStatics[expr.Builtin];
 
+        // TODO: unify with call expr
+        var depthBefore = FunctionState.CurrentStackDepth;
         foreach (var arg in expr.Arguments)
         {
             arg.Accept(this);
@@ -237,6 +275,11 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
         Writer.WriteFunctionReference(func);
         Writer.Write(Environment.NewLine);
+        FunctionState.CurrentStackDepth = depthBefore;
+        if (expr.Type != TypeSymbol.Void)
+        {
+            FunctionState.CurrentStackDepth++;
+        }
 
         return null;
     }
@@ -272,9 +315,9 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         var falseBranch = $"BRANCH_FALSE_{FunctionState.NextLabelIndex()}";
 
         expr.Condition.Accept(this);
-        Writer.WriteLine($"brfalse {falseBranch}");
+        BrFalse(falseBranch);
         expr.Then.Accept(this);
-        Writer.WriteLine($"{falseBranch}:");
+        Writer.WriteLabel(falseBranch);
         expr.Else.Accept(this);
 
         return null;
@@ -297,7 +340,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitIncrement(BoundIncrement expr)
     {
-        throw new NotImplementedException();
+
     }
 
     public object? VisitLiteral(BoundLiteral expr)
@@ -330,7 +373,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         {
             var falseLabel = $"BRANCH_AND_FALSE_{FunctionState.NextLabelIndex()}";
             expr.Left.Accept(this);
-            Writer.Write($"brfalse {falseLabel}");
+            BrFalse(falseLabel);
             expr.Right.Accept(this);
             Writer.WriteLabel(falseLabel);
             // Branch pops, so put "false" back on the stack
@@ -340,7 +383,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         {
             var trueLabel = $"BRANCH_OR_TRUE_{FunctionState.NextLabelIndex()}";
             expr.Left.Accept(this);
-            Writer.Write($"btrue {trueLabel}");
+            BrTrue(trueLabel);
             expr.Right.Accept(this);
             Writer.WriteLabel(trueLabel);
             // Branch pops, so put "true" back on the stack
@@ -427,8 +470,6 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
 
     public object? VisitBlock(BoundBlock stmt)
     {
-        // TODO: Open brace?
-
         foreach (var inner in stmt.Statements)
         {
             inner.Accept(this);
@@ -452,18 +493,48 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
         throw new NotImplementedException();
     }
 
-    public object? VisitExpressionStatement(BoundExpressionStatement stmt)
+    public void VisitExpressionStatement(BoundExpr expr)
     {
         var visitor = new ExpressionWriter(this);
 
-        stmt.Expression.Accept(visitor);
+        expr.Accept(visitor);
+
+        if (expr.Type != TypeSymbol.Void)
+        {
+            Pop();
+        }
+    }
+
+    public object? VisitExpressionStatement(BoundExpressionStatement stmt)
+    {
+        VisitExpressionStatement(stmt.Expression);
 
         return null;
     }
 
     public object? VisitFor(BoundFor stmt)
     {
-        throw new NotImplementedException();
+        stmt.Initializer?.Accept(this);
+        var endLabel = FunctionState.AddLoopLabel(stmt.BreakLabel, "FOR_END");
+        var incrementLabel = FunctionState.AddLoopLabel(stmt.ContinueLabel, "FOR_INCREMENT");
+        var conditionLabel = FunctionState.NextLabel("FOR_CONDITION");
+        Writer.WriteLabel(conditionLabel);
+
+        var exprWriter = new ExpressionWriter(this);
+        stmt.Condition?.Accept(exprWriter);
+        BrFalse(endLabel);
+        stmt.Body.Accept(this);
+
+        Writer.WriteLabel(incrementLabel);
+
+        if (stmt.Increment != null)
+        {
+            VisitExpressionStatement(stmt.Increment);
+        }
+
+        Writer.WriteBranch(conditionLabel);
+
+        return null;
     }
 
     public object? VisitIf(BoundIf stmt)
@@ -472,10 +543,10 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
 
         var exprResolver = new ExpressionWriter(this);
         stmt.Condition.Accept(exprResolver);
-        Writer.WriteLine($"brfalse {elseBranch}");
+        BrFalse(elseBranch);
         stmt.Then.Accept(this);
 
-        Writer.WriteLine($"{elseBranch}:");
+        Writer.WriteLabel(elseBranch);
         if (stmt.Else != null)
         {
             stmt.Else.Accept(this);
@@ -491,6 +562,7 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
         if (stmt.Value != null)
         {
             stmt.Value.Accept(visitor);
+            FunctionState.CurrentStackDepth--;
         }
 
         Writer.WriteLine("ret");
@@ -699,6 +771,12 @@ public class ProgramWriter : IdlWriter
                 var block = new StatementWriter(this, function.Parameters, functionBuffer);
 
                 function.Body.Accept(block);
+
+                if (function.ReturnType == TypeSymbol.Void && block.FunctionState.CurrentStackDepth != 0)
+                {
+                    throw new InvalidOperationException($"{function.Name}: Stack should be 0, instead was {block.FunctionState.CurrentStackDepth}");
+                }
+
                 Writer.WriteLine($".maxstack {block.FunctionState.MaxStackDepth}");
                 Writer.Write(".locals init ");
                 WriteVariableList(block.FunctionState.Locals);
@@ -707,8 +785,11 @@ public class ProgramWriter : IdlWriter
                 Writer.Write(functionBuffer);
             }
 
-            // TODO: Potentially a double ret
-            Writer.WriteLine("ret");
+            if (function.ReturnType == TypeSymbol.Void)
+            {
+                Writer.WriteLine("ret");
+            }
+
             Writer.WriteLine("}");
         }
     }
