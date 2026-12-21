@@ -1,0 +1,7 @@
+fun doubleValue(n : int): int {
+    return n * 2;
+}
+
+fun main(): void {
+    println(doubleValue(5));
+}

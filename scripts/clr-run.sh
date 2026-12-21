@@ -2,13 +2,18 @@
 # Compile a Tern program to IL, assemble it with ilasm, and run it.
 # Build output always goes to <repo>/.program.
 #
-# usage: scripts/clr-run.sh <file.tern>
+# usage: scripts/clr-run.sh [--verify] <file.tern>
+#   --verify   run the assembly through ilverify instead of executing it
 set -euo pipefail
 
-if [[ $# -ne 1 ]]; then
-    echo "usage: $0 <file.tern>" >&2
-    exit 2
+usage() { echo "usage: $0 [--verify] <file.tern>" >&2; exit 2; }
+
+verify=false
+if [[ ${1:-} == --verify ]]; then
+    verify=true
+    shift
 fi
+[[ $# -eq 1 ]] || usage
 
 src=$(realpath "$1")
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -23,6 +28,13 @@ if ! ilasm "$out/Program.il" -output:"$out/program.dll" > "$out/ilasm.log" 2>&1;
     cat "$out/ilasm.log" >&2
     echo "ilasm failed (log: $out/ilasm.log)" >&2
     exit 1
+fi
+
+if $verify; then
+    # ilverify needs the framework assemblies to resolve references; use the newest NETCore.App runtime.
+    rt=$(dotnet --list-runtimes | awk '/^Microsoft.NETCore.App /{v=$2; p=$3} END{gsub(/[][]/, "", p); print p "/" v}')
+    echo "==> ilverify $out/program.dll" >&2
+    exec ilverify "$out/program.dll" -r "$rt/*.dll" -s System.Runtime
 fi
 
 if [[ ! -f "$out/program.runtimeconfig.json" ]]; then

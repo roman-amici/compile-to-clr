@@ -24,6 +24,14 @@ public struct TypeReference
     public required string AssemblyName { get; init; }
     public required string Namespace { get; init; }
     public required string TypeName { get; set; }
+
+    public override string ToString()
+    {
+        var sw = new StringWriter();
+        sw.WriteTypeReference(this);
+
+        return sw.ToString();
+    }
 }
 
 public abstract class IdlWriter
@@ -50,7 +58,7 @@ public abstract class IdlWriter
     public Dictionary<MethodSymbol, MethodReference> MethodNames { get; }
     public Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; }
     public Dictionary<TypeSymbol, TypeReference> TypeNames { get; }
-    public Dictionary<Type, FunctionReference> BuiltinStatics { get; }
+    public Dictionary<BuiltinMethodSymbol, FunctionReference> BuiltinStatics { get; }
 
     public TextWriter Writer { get; protected init; }
 }
@@ -74,6 +82,12 @@ public class FunctionBodyState
 
     // In the order they appear
     public List<LocalSymbol> Locals { get; } = new();
+
+    private int labelIndex;
+    public int NextLabelIndex()
+    {
+        return labelIndex++;
+    }
 }
 
 public abstract class FunctionBodyWriter : IdlWriter
@@ -90,7 +104,6 @@ public abstract class FunctionBodyWriter : IdlWriter
 
     // Presented in the order they appear
     public FunctionBodyState FunctionState { get; }
-
 }
 
 public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
@@ -121,6 +134,25 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitAssignment(BoundAssignment expr)
     {
+        expr.Value.Accept(this);
+
+        // TODO: Should this be a mini resolver?
+        if (expr.Target is BoundVariable variable)
+        {
+            if (variable.Variable is LocalSymbol local)
+            {
+                var slot = FunctionState.LocalSlots[local];
+                Writer.WriteSetLocal(slot);
+                return null;
+            }
+            else if (variable.Variable is ParameterSymbol param)
+            {
+                var slot = FunctionState.ParameterSlots[param];
+                Writer.WriteSetArg(slot);
+                return null;
+            }
+        }
+
         throw new NotImplementedException();
     }
 
@@ -138,6 +170,16 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
             case BinaryOperatorKind.Subtract:
                 Writer.WriteSub();
                 break;
+            case BinaryOperatorKind.Multiply:
+                Writer.WriteMul();
+                break;
+
+            case BinaryOperatorKind.Equal:
+                Writer.WriteEq();
+                break;
+
+            default:
+                throw new NotImplementedException();
         }
         FunctionState.CurrentStackDepth -= 2;
 
@@ -152,9 +194,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
             throw new NotImplementedException("Method builtins not accepted");
         }
 
-        var func = BuiltinStatics[expr.Method.DeclaringType!];
-
-        // TODO: Remove duplication with regular call
+        var func = BuiltinStatics[expr.Builtin];
 
         foreach (var arg in expr.Arguments)
         {
@@ -197,7 +237,15 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitConditional(BoundConditional expr)
     {
-        throw new NotImplementedException();
+        var falseBranch = $"BRANCH_FALSE_{FunctionState.NextLabelIndex()}";
+
+        expr.Condition.Accept(this);
+        Writer.WriteLine($"brfalse {falseBranch}");
+        expr.Then.Accept(this);
+        Writer.WriteLine($"{falseBranch}:");
+        expr.Else.Accept(this);
+
+        return null;
     }
 
     public object? VisitConversion(BoundConversion expr)
@@ -288,6 +336,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         {
             throw new NotImplementedException();
         }
+        FunctionState.CurrentStackDepth++;
 
         return null;
     }
@@ -347,7 +396,20 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
 
     public object? VisitIf(BoundIf stmt)
     {
-        throw new NotImplementedException();
+        var elseBranch = $"BRANCH_ELSE_{FunctionState.NextLabelIndex()}";
+
+        var exprResolver = new ExpressionWriter(this);
+        stmt.Condition.Accept(exprResolver);
+        Writer.WriteLine($"brfalse {elseBranch}");
+        stmt.Then.Accept(this);
+
+        Writer.WriteLine($"{elseBranch}:");
+        if (stmt.Else != null)
+        {
+            stmt.Else.Accept(this);
+        }
+
+        return null;
     }
 
     public object? VisitReturn(BoundReturn stmt)
@@ -434,6 +496,41 @@ public class ProgramWriter : IdlWriter
             TypeName = "Object"
         });
 
+        TypeNames.Add(TypeSymbol.Bool, new TypeReference
+        {
+            AssemblyName = string.Empty,
+            Namespace = string.Empty,
+            TypeName = "bool"
+        });
+
+        TypeNames.Add(TypeSymbol.Char, new TypeReference
+        {
+            AssemblyName = string.Empty,
+            Namespace = string.Empty,
+            TypeName = "char"
+        });
+
+        TypeNames.Add(TypeSymbol.Double, new TypeReference
+        {
+            AssemblyName = string.Empty,
+            Namespace = string.Empty,
+            TypeName = "double"
+        });
+
+        TypeNames.Add(TypeSymbol.Long, new TypeReference
+        {
+            AssemblyName = string.Empty,
+            Namespace = string.Empty,
+            TypeName = "long"
+        });
+
+        TypeNames.Add(TypeSymbol.Null, new TypeReference
+        {
+            AssemblyName = string.Empty,
+            Namespace = string.Empty,
+            TypeName = "null"
+        });
+
         foreach (var type in Program.Types)
         {
             // TODO: Add non-builtin types
@@ -442,21 +539,31 @@ public class ProgramWriter : IdlWriter
 
     private void AddBuiltinFunctions()
     {
-        BuiltinStatics.Add(typeof(Console), new FunctionReference
+        foreach (var builtin in Builtins.All)
         {
-            StaticClass = new TypeReference
+            foreach (var overload in builtin.Overloads)
             {
-                AssemblyName = "System.Console",
-                Namespace = "System",
-                TypeName = "Console"
-            },
-            FunctionName = "WriteLine",
-            ReturnType = TypeNames[TypeSymbol.Void],
-            ParameterTypes = [
-                TypeNames[TypeSymbol.String]
-            ]
-        });
+                if (overload.ReceiverType != null)
+                {
+                    continue;
+                }
 
+                BuiltinStatics.Add(overload, new FunctionReference
+                {
+                    StaticClass = new TypeReference
+                    {
+                        AssemblyName = overload.AssemblyName,
+                        Namespace = overload.Namespace,
+                        TypeName = overload.TypeName,
+                    },
+                    FunctionName = overload.MetadataName,
+                    ParameterTypes = overload.SignatureParameterTypes
+                        .Select(x => TypeNames[x])
+                        .ToArray(),
+                    ReturnType = TypeNames[overload.ReturnType]
+                });
+            }
+        }
     }
 
     private void AddStaticFunctions()

@@ -12,6 +12,16 @@ public static class MetadataWriter
         writer.WriteLine("sub");
     }
 
+    public static void WriteMul(this TextWriter writer)
+    {
+        writer.WriteLine("mul");
+    }
+
+    public static void WriteEq(this TextWriter writer)
+    {
+        writer.WriteLine("ceq");
+    }
+
     public static void WriteTypeReference(this TextWriter writer, TypeReference reference)
     {
         if (!string.IsNullOrEmpty(reference.AssemblyName))
@@ -24,7 +34,6 @@ public static class MetadataWriter
         }
 
         writer.Write(reference.TypeName);
-
     }
 
     public static void WriteFunctionReference(this TextWriter writer, FunctionReference reference)
@@ -66,13 +75,65 @@ public static class MetadataWriter
 
     public static void WriteLoadArg(this TextWriter writer, int slot)
     {
-        writer.WriteLine($"ldarg.{slot}");
+        if (slot < 4)
+        {
+            writer.WriteLine($"ldarg.{slot}");
+        }
+        else if (slot < 255)
+        {
+            writer.WriteLine($"ldarg.s {slot}");
+        }
+        else
+        {
+            writer.WriteLine($"ldarg {slot}");
+        }
+    }
+
+    public static void WriteSetArg(this TextWriter writer, int slot)
+    {
+        if (slot < 4)
+        {
+            writer.WriteLine($"starg.{slot}");
+        }
+        else if (slot < 255)
+        {
+            writer.WriteLine($"starg.s {slot}");
+        }
+        else
+        {
+            writer.WriteLine($"starg {slot}");
+        }
     }
 
     public static void WriteLoadLocal(this TextWriter writer, int slot)
     {
-        writer.WriteLine($"ldloc.{slot}");
+        if (slot < 4)
+        {
+            writer.WriteLine($"ldloc.{slot}");
+        }
+        else if (slot < 255)
+        {
+            writer.WriteLine($"ldloc.s {slot}");
+        }
+        else
+        {
+            writer.WriteLine($"ldloc {slot}");
+        }
     }
 
-
+    public static void WriteSetLocal(this TextWriter writer, int slot)
+    {
+        if (slot < 4)
+        {
+            writer.WriteLine($"stloc.{slot}");
+        }
+        else if (slot < 255)
+        {
+            writer.WriteLine($"stloc.s {slot}");
+        }
+        else
+        {
+            writer.WriteLine($"stloc {slot}");
+        }
+    }
 }
