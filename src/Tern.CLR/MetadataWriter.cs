@@ -17,9 +17,58 @@ public static class MetadataWriter
         writer.WriteLine("mul");
     }
 
+    public static void WriteDiv(this TextWriter writer)
+    {
+        writer.WriteLine("div");
+    }
+
+    public static void WriteRemainder(this TextWriter writer)
+    {
+        writer.WriteLine("rem");
+    }
+
     public static void WriteEq(this TextWriter writer)
     {
         writer.WriteLine("ceq");
+    }
+
+    public static void WriteNotEqual(this TextWriter writer)
+    {
+        writer.WriteEq();
+        writer.WriteNot();
+    }
+
+    public static void WriteGt(this TextWriter writer)
+    {
+        writer.WriteLine("cgt");
+    }
+
+    public static void WriteGtEq(this TextWriter writer)
+    {
+        writer.WriteLt();
+        writer.WriteNot();
+    }
+
+    public static void WriteLt(this TextWriter writer)
+    {
+        writer.WriteLine("clt");
+    }
+
+    public static void WriteLtEq(this TextWriter writer)
+    {
+        writer.WriteGt();
+        writer.WriteNot();
+    }
+
+    public static void WriteNot(this TextWriter writer)
+    {
+        writer.WriteFalse();
+        writer.WriteEq();
+    }
+
+    public static void WriteNeg(this TextWriter writer)
+    {
+        writer.WriteLine("neg");
     }
 
     public static void WriteTypeReference(this TextWriter writer, TypeReference reference)
@@ -61,6 +110,21 @@ public static class MetadataWriter
     public static void WriteLoadConstant(this TextWriter writer, string typeSymbol, string value)
     {
         writer.WriteLine($"ldc.{typeSymbol}.{value}");
+    }
+
+    public static void WriteTrue(this TextWriter writer)
+    {
+        writer.WriteLoadConstant("i4", "1");
+    }
+
+    public static void WriteFalse(this TextWriter writer)
+    {
+        writer.WriteLoadConstant("i4", "0");
+    }
+
+    public static void WriteLabel(this TextWriter writer, string label)
+    {
+        writer.WriteLine($"{label}:");
     }
 
     public static void WriteLoadString(this TextWriter writer, string innerStr)
@@ -136,4 +200,6 @@ public static class MetadataWriter
             writer.WriteLine($"stloc {slot}");
         }
     }
+
+
 }

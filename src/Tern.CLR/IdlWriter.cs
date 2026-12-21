@@ -158,6 +158,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitBinary(BoundBinary expr)
     {
+        // Update max depth by 2, end with two values on the stack
         expr.Left.Accept(this);
         expr.Right.Accept(this);
         switch (expr.Operator)
@@ -170,18 +171,49 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
             case BinaryOperatorKind.Subtract:
                 Writer.WriteSub();
                 break;
+
             case BinaryOperatorKind.Multiply:
                 Writer.WriteMul();
+                break;
+
+            case BinaryOperatorKind.Divide:
+                Writer.WriteDiv();
+                break;
+
+            case BinaryOperatorKind.Remainder:
+                Writer.WriteRemainder();
                 break;
 
             case BinaryOperatorKind.Equal:
                 Writer.WriteEq();
                 break;
 
+            case BinaryOperatorKind.NotEqual:
+                Writer.WriteNotEqual();
+                break;
+
+            case BinaryOperatorKind.Greater:
+                Writer.WriteGt();
+                break;
+
+            case BinaryOperatorKind.GreaterOrEqual:
+                Writer.WriteGtEq();
+                break;
+
+            case BinaryOperatorKind.Less:
+                Writer.WriteLt();
+                break;
+
+            case BinaryOperatorKind.LessOrEqual:
+                Writer.WriteLtEq();
+                break;
+
             default:
                 throw new NotImplementedException();
         }
-        FunctionState.CurrentStackDepth -= 2;
+
+        // End with one value on the stack
+        FunctionState.CurrentStackDepth--;
 
         return null;
     }
@@ -294,7 +326,31 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitLogical(BoundLogical expr)
     {
-        throw new NotImplementedException();
+        if (expr.IsAnd)
+        {
+            var falseLabel = $"BRANCH_AND_FALSE_{FunctionState.NextLabelIndex()}";
+            expr.Left.Accept(this);
+            Writer.Write($"brfalse {falseLabel}");
+            expr.Right.Accept(this);
+            Writer.WriteLabel(falseLabel);
+            // Branch pops, so put "false" back on the stack
+            Writer.WriteFalse();
+        }
+        else
+        {
+            var trueLabel = $"BRANCH_OR_TRUE_{FunctionState.NextLabelIndex()}";
+            expr.Left.Accept(this);
+            Writer.Write($"btrue {trueLabel}");
+            expr.Right.Accept(this);
+            Writer.WriteLabel(trueLabel);
+            // Branch pops, so put "true" back on the stack
+            Writer.WriteTrue();
+        }
+
+        // True or False left on the stack
+        FunctionState.CurrentStackDepth--;
+
+        return null;
     }
 
     public object? VisitMethodCall(BoundMethodCall expr)
@@ -319,7 +375,23 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitUnary(BoundUnary expr)
     {
-        throw new NotImplementedException();
+        expr.Operand.Accept(this);
+        switch (expr.Operator)
+        {
+            case UnaryOperatorKind.Negate:
+                Writer.WriteNeg();
+                break;
+            case UnaryOperatorKind.LogicalNot:
+                // Logical not pushed 0 to the stack
+                FunctionState.CurrentStackDepth++;
+                FunctionState.CurrentStackDepth--;
+                Writer.WriteNot();
+                break;
+            default:
+                throw new NotImplementedException();
+        }
+
+        return null;
     }
 
     public object? VisitVariable(BoundVariable expr)
