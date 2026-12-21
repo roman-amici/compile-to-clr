@@ -295,10 +295,14 @@ public sealed class BoundMethodCall(int line, BoundExpr receiver, MethodSymbol m
 /// <c>Convert.ToString</c> inserted for string concatenation. <see cref="Receiver"/> is set for
 /// instance methods (always a string).
 /// </summary>
-public sealed class BoundBuiltinCall(int line, MethodInfo method, BoundExpr? receiver, List<BoundExpr> arguments,
+public sealed class BoundBuiltinCall(int line, BuiltinMethodSymbol builtin, BoundExpr? receiver, List<BoundExpr> arguments,
     TypeSymbol type) : BoundExpr(line)
 {
-    public MethodInfo Method { get; } = method;
+    /// <summary>The exact overload chosen by the type checker. Unique per BCL method; usable as a key.</summary>
+    public BuiltinMethodSymbol Builtin { get; } = builtin;
+
+    /// <summary>Shortcut for <c>Builtin.Method</c>, for reflection-based callers.</summary>
+    public MethodInfo Method => Builtin.Method;
     public BoundExpr? Receiver { get; } = receiver;
     public List<BoundExpr> Arguments { get; } = arguments;
     public override TypeSymbol Type { get; } = type;

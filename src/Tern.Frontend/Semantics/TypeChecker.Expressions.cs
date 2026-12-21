@@ -286,7 +286,7 @@ public sealed partial class TypeChecker
             Error(op, $"Cannot concatenate a value of type '{expr.Type}' to a string.");
             return null;
         }
-        return new BoundBuiltinCall(expr.Line, overload.Method, null, [expr], TypeSymbol.String);
+        return new BoundBuiltinCall(expr.Line, overload, null, [expr], TypeSymbol.String);
     }
 
     private static BinaryOperatorKind ArithmeticKind(TokenType type) => type switch
@@ -794,9 +794,9 @@ public sealed partial class TypeChecker
         var converted = args.Zip(overload.ParameterTypes).Select(p => TryCoerce(p.First, p.Second)!).ToList();
         if (overload.IsInstance)
         {
-            return new BoundBuiltinCall(line, overload.Method, converted[0], converted.Skip(1).ToList(), overload.ReturnType);
+            return new BoundBuiltinCall(line, overload, converted[0], converted.Skip(1).ToList(), overload.ReturnType);
         }
-        return new BoundBuiltinCall(line, overload.Method, null, converted, overload.ReturnType);
+        return new BoundBuiltinCall(line, overload, null, converted, overload.ReturnType);
     }
 
     private List<BoundExpr> BindArguments(Token paren, IReadOnlyList<TypeSymbol> parameterTypes, List<Expr> arguments,

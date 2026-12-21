@@ -39,6 +39,24 @@ public sealed class TypeCheckerTests
     }
 
     [TestMethod]
+    public void BuiltinCallsResolveToUniqueOverloadSymbols()
+    {
+        var program = Check("""fun main(): void { println(1); println(2); println("s"); }""");
+        var calls = program.Main!.Body!.Statements
+            .Select(s => (BoundBuiltinCall)((BoundExpressionStatement)s).Expression).ToList();
+
+        Assert.AreSame(calls[0].Builtin, calls[1].Builtin);
+        Assert.AreNotSame(calls[0].Builtin, calls[2].Builtin);
+
+        var println = calls[0].Builtin;
+        Assert.AreEqual("System.Console", println.AssemblyName);
+        Assert.AreEqual("System", println.Namespace);
+        Assert.AreEqual("Console", println.TypeName);
+        Assert.AreEqual("WriteLine", println.MetadataName);
+        CollectionAssert.AreEqual(new[] { TypeSymbol.Int }, println.SignatureParameterTypes.ToArray());
+    }
+
+    [TestMethod]
     public void IntLiteralIsRetypedForLongContext()
     {
         var program = Check("fun main(): void { var x: long = 5; }");
