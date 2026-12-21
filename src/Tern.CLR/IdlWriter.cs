@@ -4,6 +4,7 @@ using Tern.Semantics;
 
 namespace Tern.CLR;
 
+
 public struct MethodReference
 {
     FunctionReference FunctionDefinition { get; init; }
@@ -125,15 +126,20 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitBinary(BoundBinary expr)
     {
+        expr.Left.Accept(this);
+        expr.Right.Accept(this);
         switch (expr.Operator)
         {
             case BinaryOperatorKind.Add:
-                expr.Left.Accept(this);
-                expr.Right.Accept(this);
+                // TODO: Concat behavior
                 Writer.WriteAdd();
 
                 break;
+            case BinaryOperatorKind.Subtract:
+                Writer.WriteSub();
+                break;
         }
+        FunctionState.CurrentStackDepth -= 2;
 
         return null;
     }
@@ -161,12 +167,6 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         Writer.Write(Environment.NewLine);
 
         return null;
-    }
-
-    private void WriteType(TypeSymbol type)
-    {
-        var typeName = TypeNames[type];
-        Writer.WriteTypeReference(typeName);
     }
 
     public object? VisitCall(BoundCall expr)
@@ -276,7 +276,20 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitVariable(BoundVariable expr)
     {
-        throw new NotImplementedException();
+        if (expr.Variable is ParameterSymbol param)
+        {
+            Writer.WriteLoadArg(param.Index);
+        }
+        else if (expr.Variable is LocalSymbol local)
+        {
+            Writer.WriteLoadLocal(local.Index);
+        }
+        else
+        {
+            throw new NotImplementedException();
+        }
+
+        return null;
     }
 }
 

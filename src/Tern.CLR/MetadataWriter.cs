@@ -7,6 +7,11 @@ public static class MetadataWriter
         writer.WriteLine("add");
     }
 
+    public static void WriteSub(this TextWriter writer)
+    {
+        writer.WriteLine("sub");
+    }
+
     public static void WriteTypeReference(this TextWriter writer, TypeReference reference)
     {
         if (!string.IsNullOrEmpty(reference.AssemblyName))
@@ -58,5 +63,16 @@ public static class MetadataWriter
     {
         writer.WriteLine($".assembly extern {assemblyName} {{}}");
     }
+
+    public static void WriteLoadArg(this TextWriter writer, int slot)
+    {
+        writer.WriteLine($"ldarg.{slot}");
+    }
+
+    public static void WriteLoadLocal(this TextWriter writer, int slot)
+    {
+        writer.WriteLine($"ldloc.{slot}");
+    }
+
 
 }
