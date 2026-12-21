@@ -127,19 +127,26 @@ public static class MetadataWriter
         writer.Write(")");
     }
 
-    public static void WriteLoadConstant(this TextWriter writer, string typeSymbol, string value)
+    public static void WriteLoadConstant(this TextWriter writer, int value)
     {
-        writer.WriteLine($"ldc.{typeSymbol}.{value}");
+        if (value >= 0 && value <= 4)
+        {
+            writer.WriteLine($"ldc.i4.{value}");
+        }
+        else
+        {
+            writer.WriteLine($"ldc.i4 {value}");
+        }
     }
 
     public static void WriteTrue(this TextWriter writer)
     {
-        writer.WriteLoadConstant("i4", "1");
+        writer.WriteLoadConstant(1);
     }
 
     public static void WriteFalse(this TextWriter writer)
     {
-        writer.WriteLoadConstant("i4", "0");
+        writer.WriteLoadConstant(0);
     }
 
     public static void WriteLabel(this TextWriter writer, string label)

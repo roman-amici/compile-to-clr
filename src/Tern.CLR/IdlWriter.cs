@@ -1,4 +1,5 @@
 ﻿using System.Reflection.Metadata;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Tern.Semantics;
 
@@ -106,6 +107,14 @@ public class FunctionBodyState
     {
         return $"{prefix}_{NextLabelIndex()}";
     }
+
+    internal int AddLocal(LocalSymbol local)
+    {
+        Locals.Add(local);
+        LocalSlots.Add(local, local.Index);
+
+        return local.Index;
+    }
 }
 
 public abstract class FunctionBodyWriter : IdlWriter
@@ -139,6 +148,30 @@ public abstract class FunctionBodyWriter : IdlWriter
     {
         Writer.WriteBrTrue(label);
         FunctionState.CurrentStackDepth--;
+    }
+
+    public void SetLocal(int slot)
+    {
+        Writer.WriteSetLocal(slot);
+        FunctionState.CurrentStackDepth--;
+    }
+
+    public void SetArg(int slot)
+    {
+        Writer.WriteSetArg(slot);
+        FunctionState.CurrentStackDepth--;
+    }
+
+    public void LoadArg(int index)
+    {
+        Writer.WriteLoadArg(index);
+        FunctionState.CurrentStackDepth++;
+    }
+
+    public void LoadLocal(int index)
+    {
+        Writer.WriteLoadLocal(index);
+        FunctionState.CurrentStackDepth++;
     }
 }
 
@@ -178,13 +211,16 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
             if (variable.Variable is LocalSymbol local)
             {
                 var slot = FunctionState.LocalSlots[local];
-                Writer.WriteSetLocal(slot);
+                SetLocal(slot);
+                // Tern assignment is an expression with a return value
+                LoadLocal(slot);
                 return null;
             }
             else if (variable.Variable is ParameterSymbol param)
             {
                 var slot = FunctionState.ParameterSlots[param];
-                Writer.WriteSetArg(slot);
+                SetArg(slot);
+                LoadArg(slot);
                 return null;
             }
         }
@@ -340,7 +376,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
     public object? VisitIncrement(BoundIncrement expr)
     {
-
+        throw new NotImplementedException();
     }
 
     public object? VisitLiteral(BoundLiteral expr)
@@ -354,7 +390,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         if (expr.Type == TypeSymbol.Int)
         {
 
-            Writer.WriteLoadConstant("i4", expr.Value!.ToString()!);
+            Writer.WriteLoadConstant((int)expr.Value!);
             return null;
         }
 
@@ -441,17 +477,16 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
     {
         if (expr.Variable is ParameterSymbol param)
         {
-            Writer.WriteLoadArg(param.Index);
+            LoadArg(param.Index);
         }
         else if (expr.Variable is LocalSymbol local)
         {
-            Writer.WriteLoadLocal(local.Index);
+            LoadLocal(local.Index);
         }
         else
         {
             throw new NotImplementedException();
         }
-        FunctionState.CurrentStackDepth++;
 
         return null;
     }
@@ -533,6 +568,7 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
         }
 
         Writer.WriteBranch(conditionLabel);
+        Writer.WriteLabel(endLabel);
 
         return null;
     }
@@ -577,7 +613,16 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
 
     public object? VisitVariableDeclaration(BoundVariableDeclaration stmt)
     {
-        throw new NotImplementedException();
+        var slot = FunctionState.AddLocal(stmt.Local);
+
+        if (stmt.Initializer != null)
+        {
+            var expr = new ExpressionWriter(this);
+            stmt.Initializer.Accept(expr);
+            SetLocal(slot);
+        }
+
+        return null;
     }
 
     public object? VisitWhile(BoundWhile stmt)
