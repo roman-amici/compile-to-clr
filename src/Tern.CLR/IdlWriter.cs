@@ -35,31 +35,30 @@ public struct TypeReference
     }
 }
 
+/// <summary>References shared by every writer for one program. Add new program-wide lookups here.</summary>
+public class GlobalState
+{
+    public Dictionary<MethodSymbol, MethodReference> MethodNames { get; } = new();
+    public Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; } = new();
+    public Dictionary<TypeSymbol, TypeReference> TypeNames { get; } = new();
+    public Dictionary<BuiltinMethodSymbol, FunctionReference> BuiltinStatics { get; } = new();
+}
+
 public abstract class IdlWriter
 {
     protected IdlWriter(IdlWriter parent)
     {
-        MethodNames = parent.MethodNames;
-        FunctionNames = parent.FunctionNames;
-        TypeNames = parent.TypeNames;
-        BuiltinStatics = parent.BuiltinStatics;
+        GlobalState = parent.GlobalState;
         Writer = parent.Writer;
     }
 
     protected IdlWriter(TextWriter writer)
     {
-        MethodNames = [];
-        FunctionNames = [];
-        TypeNames = [];
-        BuiltinStatics = [];
+        GlobalState = new GlobalState();
         Writer = writer;
     }
 
-    // All global references
-    public Dictionary<MethodSymbol, MethodReference> MethodNames { get; }
-    public Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; }
-    public Dictionary<TypeSymbol, TypeReference> TypeNames { get; }
-    public Dictionary<BuiltinMethodSymbol, FunctionReference> BuiltinStatics { get; }
+    public GlobalState GlobalState { get; }
 
     public TextWriter Writer { get; protected init; }
 }
@@ -117,20 +116,15 @@ public class FunctionBodyState
     }
 }
 
-public abstract class FunctionBodyWriter : IdlWriter
+/// <summary>Writes the body of one function: its statements and expressions.</summary>
+public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtVisitor<object?>
 {
-    protected FunctionBodyWriter(FunctionBodyWriter parent) : base(parent)
+    public FunctionWriter(IdlWriter parent, TextWriter buffer) : base(parent)
     {
-        FunctionState = parent.FunctionState;
+        Writer = buffer;
     }
 
-    protected FunctionBodyWriter(IdlWriter parent) : base(parent)
-    {
-        FunctionState = new FunctionBodyState();
-    }
-
-    // Presented in the order they appear
-    public FunctionBodyState FunctionState { get; }
+    public FunctionBodyState FunctionState { get; } = new();
 
     public void Pop()
     {
@@ -173,13 +167,10 @@ public abstract class FunctionBodyWriter : IdlWriter
         Writer.WriteLoadLocal(index);
         FunctionState.CurrentStackDepth++;
     }
-}
 
-public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
-{
-    public ExpressionWriter(FunctionBodyWriter parent) : base(parent)
-    {
-    }
+    // ---------------------------------------------------------------------------------
+    // Expressions
+    // ---------------------------------------------------------------------------------
 
     public object? VisitArrayCreation(BoundArrayCreation expr)
     {
@@ -232,7 +223,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
             throw new NotImplementedException("Method builtins not accepted");
         }
 
-        var func = BuiltinStatics[expr.Builtin];
+        var func = GlobalState.BuiltinStatics[expr.Builtin];
 
         // TODO: unify with call expr
         var depthBefore = FunctionState.CurrentStackDepth;
@@ -268,7 +259,7 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         }
 
         Writer.Write("call ");
-        var func = FunctionNames[expr.Function];
+        var func = GlobalState.FunctionNames[expr.Function];
         Writer.WriteFunctionReference(func);
         Writer.Write(Environment.NewLine);
 
@@ -561,18 +552,10 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
 
         return null;
     }
-}
 
-public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
-{
-    public StatementWriter(FunctionBodyWriter parent) : base(parent)
-    {
-    }
-
-    public StatementWriter(IdlWriter parent, IEnumerable<ParameterSymbol> parameters, TextWriter buffer) : base(parent)
-    {
-        Writer = buffer;
-    }
+    // ---------------------------------------------------------------------------------
+    // Statements
+    // ---------------------------------------------------------------------------------
 
     public object? VisitBlock(BoundBlock stmt)
     {
@@ -601,9 +584,7 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
 
     public void VisitExpressionStatement(BoundExpr expr)
     {
-        var visitor = new ExpressionWriter(this);
-
-        expr.Accept(visitor);
+        expr.Accept(this);
 
         if (expr.Type != TypeSymbol.Void)
         {
@@ -626,8 +607,7 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
         var conditionLabel = FunctionState.NextLabel("FOR_CONDITION");
         Writer.WriteLabel(conditionLabel);
 
-        var exprWriter = new ExpressionWriter(this);
-        stmt.Condition?.Accept(exprWriter);
+        stmt.Condition?.Accept(this);
         BrFalse(endLabel);
         stmt.Body.Accept(this);
 
@@ -648,8 +628,7 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
     {
         var elseBranch = $"BRANCH_ELSE_{FunctionState.NextLabelIndex()}";
 
-        var exprResolver = new ExpressionWriter(this);
-        stmt.Condition.Accept(exprResolver);
+        stmt.Condition.Accept(this);
         BrFalse(elseBranch);
         stmt.Then.Accept(this);
 
@@ -664,11 +643,9 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
 
     public object? VisitReturn(BoundReturn stmt)
     {
-        var visitor = new ExpressionWriter(this);
-
         if (stmt.Value != null)
         {
-            stmt.Value.Accept(visitor);
+            stmt.Value.Accept(this);
             FunctionState.CurrentStackDepth--;
         }
 
@@ -688,8 +665,7 @@ public class StatementWriter : FunctionBodyWriter, IBoundStmtVisitor<object?>
 
         if (stmt.Initializer != null)
         {
-            var expr = new ExpressionWriter(this);
-            stmt.Initializer.Accept(expr);
+            stmt.Initializer.Accept(this);
             SetLocal(slot);
         }
 
@@ -728,63 +704,63 @@ public class ProgramWriter : IdlWriter
 
     private void AddTypes()
     {
-        TypeNames.Add(TypeSymbol.Int, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Int, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "int32"
         });
 
-        TypeNames.Add(TypeSymbol.String, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.String, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "string"
         });
 
-        TypeNames.Add(TypeSymbol.Void, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Void, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "void"
         });
 
-        TypeNames.Add(TypeSymbol.Object, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Object, new TypeReference
         {
             AssemblyName = "System.Runtime",
             Namespace = "System",
             TypeName = "Object"
         });
 
-        TypeNames.Add(TypeSymbol.Bool, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Bool, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "bool"
         });
 
-        TypeNames.Add(TypeSymbol.Char, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Char, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "char"
         });
 
-        TypeNames.Add(TypeSymbol.Double, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Double, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "double"
         });
 
-        TypeNames.Add(TypeSymbol.Long, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Long, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "long"
         });
 
-        TypeNames.Add(TypeSymbol.Null, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Null, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -808,7 +784,7 @@ public class ProgramWriter : IdlWriter
                     continue;
                 }
 
-                BuiltinStatics.Add(overload, new FunctionReference
+                GlobalState.BuiltinStatics.Add(overload, new FunctionReference
                 {
                     StaticClass = new TypeReference
                     {
@@ -818,9 +794,9 @@ public class ProgramWriter : IdlWriter
                     },
                     FunctionName = overload.MetadataName,
                     ParameterTypes = overload.SignatureParameterTypes
-                        .Select(x => TypeNames[x])
+                        .Select(x => GlobalState.TypeNames[x])
                         .ToArray(),
-                    ReturnType = TypeNames[overload.ReturnType]
+                    ReturnType = GlobalState.TypeNames[overload.ReturnType]
                 });
             }
         }
@@ -830,13 +806,13 @@ public class ProgramWriter : IdlWriter
     {
         foreach (var func in Program.Functions)
         {
-            FunctionNames.Add(func, new FunctionReference
+            GlobalState.FunctionNames.Add(func, new FunctionReference
             {
                 StaticClass = ProgramType,
                 FunctionName = func.Name,
-                ReturnType = TypeNames[func.ReturnType],
+                ReturnType = GlobalState.TypeNames[func.ReturnType],
                 ParameterTypes = func.Parameters
-                    .Select(x => TypeNames[x.Type])
+                    .Select(x => GlobalState.TypeNames[x.Type])
                     .ToArray()
             });
         }
@@ -851,14 +827,14 @@ public class ProgramWriter : IdlWriter
 
     private void WriteType(TypeSymbol type)
     {
-        var typeName = TypeNames[type];
+        var typeName = GlobalState.TypeNames[type];
         Writer.WriteTypeReference(typeName);
     }
 
     private void WriteVariableList(IEnumerable<VariableSymbol> variables)
     {
         Writer.Write("(");
-        Writer.Write(string.Join(",", variables.Select(x => $"{TypeNames[x.Type]} {x.Name}")));
+        Writer.Write(string.Join(",", variables.Select(x => $"{GlobalState.TypeNames[x.Type]} {x.Name}")));
         Writer.Write(")");
     }
 
@@ -884,7 +860,7 @@ public class ProgramWriter : IdlWriter
             if (function.Body != null)
             {
                 var functionBuffer = new StringWriter();
-                var block = new StatementWriter(this, function.Parameters, functionBuffer);
+                var block = new FunctionWriter(this, functionBuffer);
 
                 function.Body.Accept(block);
 
@@ -921,7 +897,7 @@ public class ProgramWriter : IdlWriter
         Writer.WriteLine(".class public auto ansi abstract sealed beforefieldinit ");
         Writer.WriteTypeReference(ProgramType);
         Writer.WriteLine(" extends ");
-        Writer.WriteTypeReference(TypeNames[TypeSymbol.Object]);
+        Writer.WriteTypeReference(GlobalState.TypeNames[TypeSymbol.Object]);
         Writer.WriteLine("{");
         WriteStaticFunctions();
         Writer.WriteLine("}");
