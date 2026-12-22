@@ -127,6 +127,13 @@ public static class MetadataWriter
         writer.Write(")");
     }
 
+    public static void WriteFieldReference(this TextWriter writer, FieldReference fieldReference)
+    {
+        writer.WriteTypeReference(fieldReference.TypeReference);
+        writer.Write("::");
+        writer.Write(fieldReference.FieldName);
+    }
+
     public static void WriteLoadConstant(this TextWriter writer, int value)
     {
         if (value >= 0 && value <= 4)

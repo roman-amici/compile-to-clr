@@ -1,5 +1,6 @@
 ﻿using System.Reflection.Metadata;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Tern.Semantics;
 
@@ -35,11 +36,18 @@ public struct TypeReference
     }
 }
 
+public struct FieldReference
+{
+    public required TypeReference TypeReference { get; init; }
+    public required string FieldName { get; init; }
+}
+
 /// <summary>References shared by every writer for one program. Add new program-wide lookups here.</summary>
 public class GlobalState
 {
     public Dictionary<MethodSymbol, MethodReference> MethodNames { get; } = new();
-    public Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; } = new();
+    public Dictionary<FieldSymbol, FieldReference> FieldNames { get; } = new();
+    public Dictionary<FunctionLikeSymbol, FunctionReference> FunctionNames { get; } = new();
     public Dictionary<TypeSymbol, TypeReference> TypeNames { get; } = new();
     // Built-in static functions like Print.
     public Dictionary<BuiltinMethodSymbol, FunctionReference> BuiltinStatics { get; } = new();
@@ -70,7 +78,7 @@ public abstract class IdlWriter
 // Keep this as a reference type so that we can easily pass it to children in a mutable manner
 public class FunctionBodyState
 {
-    public Dictionary<VariableSymbol, int> LocalSlots { get; } = new();
+    // Potentially remapped if inside an instance method
     public Dictionary<VariableSymbol, int> ParameterSlots { get; } = new();
     public Dictionary<BoundLabel, string> LoopLabels { get; } = new();
 
@@ -114,7 +122,6 @@ public class FunctionBodyState
     internal int AddLocal(LocalSymbol local)
     {
         Locals.Add(local);
-        LocalSlots.Add(local, local.Index);
 
         return local.Index;
     }
@@ -127,7 +134,6 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
     {
         Writer = buffer;
     }
-
 
     public FunctionBodyState FunctionState { get; } = new();
 
@@ -273,6 +279,8 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
     public object? VisitCall(BoundCall expr)
     {
         var depthBefore = FunctionState.CurrentStackDepth;
+        // Reference should have been pushed already if necessary
+
         foreach (var arg in expr.Arguments)
         {
             arg.Accept(this);
@@ -283,7 +291,15 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
             FunctionState.CurrentStackDepth++;
         }
 
-        Writer.Write("call ");
+        if (expr.Type.IsReferenceType)
+        {
+            Writer.Write("callvirt ");
+        }
+        else
+        {
+            Writer.Write("call ");
+        }
+
         var func = GlobalState.FunctionNames[expr.Function];
         Writer.WriteFunctionReference(func);
         Writer.Write(Environment.NewLine);
@@ -415,11 +431,12 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         }
         else if (variable is ParameterSymbol arg)
         {
-            SetArg(arg.Index);
+            var slot = FunctionState.ParameterSlots[arg];
+            SetArg(slot);
 
             if (pushResult)
             {
-                LoadArg(arg.Index);
+                LoadArg(slot);
             }
         }
         else
@@ -526,7 +543,21 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitObjectCreation(BoundObjectCreation expr)
     {
-        throw new NotImplementedException();
+        var before = FunctionState.CurrentStackDepth;
+        foreach (var arg in expr.Arguments)
+        {
+            arg.Accept(this);
+        }
+
+        var function = GlobalState.FunctionNames[expr.Constructor!];
+        Writer.Write("newobj instance ");
+        Writer.WriteFunctionReference(function);
+        Writer.WriteLine();
+
+        // Created object is pushed onto the stack
+        FunctionState.CurrentStackDepth = before + 1;
+
+        return null;
     }
 
     public object? VisitThis(BoundThis expr)
@@ -749,11 +780,11 @@ public class ProgramWriter : IdlWriter
     {
         Program = program;
 
-        AddDefinitions();
+        ResolveDefinitions();
         WriteAssembly();
     }
 
-    private void AddTypes()
+    private void ResolveTypes()
     {
         GlobalState.TypeNames.Add(TypeSymbol.Int, new TypeReference
         {
@@ -818,13 +849,60 @@ public class ProgramWriter : IdlWriter
             TypeName = "null"
         });
 
-        foreach (var type in Program.Types)
+        foreach (var @class in Program.Types.Where(x => x.IsClass))
         {
-            // TODO: Add non-builtin types
+            ResolveClass(@class);
         }
     }
 
-    private void AddBuiltinFunctions()
+    private void ResolveClass(NamedTypeSymbol @class)
+    {
+        var classRef = new TypeReference
+        {
+            AssemblyName = string.Empty,
+            Namespace = string.Empty,
+            TypeName = @class.Name
+        };
+        GlobalState.TypeNames.Add(@class, classRef);
+
+        foreach (var @field in @class.Fields)
+        {
+            GlobalState.FieldNames.Add(@field, new FieldReference
+            {
+                TypeReference = classRef,
+                FieldName = @field.Name
+            });
+        }
+
+        GlobalState.FunctionNames.Add(@class.Constructor!, new FunctionReference()
+        {
+            ClassName = classRef,
+            FunctionName = ".ctor",
+            ParameterTypes = @class.Constructor!.Parameters
+                .Select(x => GlobalState.TypeNames[x.Type])
+                .ToArray(),
+            ReturnType = GlobalState.TypeNames[@class.Constructor!.ReturnType],
+        });
+
+        foreach (var method in @class.Methods)
+        {
+            GlobalState.MethodNames.Add(method, new MethodReference()
+            {
+                FunctionDefinition = new FunctionReference
+                {
+                    ClassName = classRef,
+                    FunctionName = method.Name,
+                    ReturnType = GlobalState.TypeNames[method.ReturnType],
+                    ParameterTypes = method.Parameters
+                .Select(x => GlobalState.TypeNames[x.Type])
+                .ToArray()
+                },
+                IsInstance = true
+            });
+        }
+    }
+
+    private void ResolveBuiltinFunctions()
     {
         foreach (var builtin in Builtins.All)
         {
@@ -872,7 +950,7 @@ public class ProgramWriter : IdlWriter
         }
     }
 
-    private void AddStaticFunctions()
+    private void ResolveStaticFunctions()
     {
         foreach (var func in Program.Functions)
         {
@@ -888,11 +966,11 @@ public class ProgramWriter : IdlWriter
         }
     }
 
-    private void AddDefinitions()
+    private void ResolveDefinitions()
     {
-        AddTypes();
-        AddBuiltinFunctions();
-        AddStaticFunctions();
+        ResolveTypes();
+        ResolveBuiltinFunctions();
+        ResolveStaticFunctions();
     }
 
     private void WriteType(TypeSymbol type)
@@ -927,32 +1005,119 @@ public class ProgramWriter : IdlWriter
                 Writer.WriteLine(".entrypoint");
             }
 
-            if (function.Body != null)
+            WriteInnerFunction(function, false);
+
+            Writer.WriteLine("}");
+        }
+    }
+
+
+
+    private void WriteField(FieldSymbol field)
+    {
+        Writer.Write(".field public ");
+        Writer.WriteTypeReference(GlobalState.TypeNames[field.DeclaringType]);
+        Writer.WriteLine($" {field.Name}");
+    }
+
+    private void WriteClasses()
+    {
+        foreach (var @class in Program.Types.Where(x => x.IsClass))
+        {
+            Writer.WriteLine($".class public auto ansi beforefieldinit {@class.Name}");
+            Writer.WriteLine("extends ");
+            if (@class.BaseType == null)
             {
-                var functionBuffer = new StringWriter();
-                var block = new FunctionWriter(this, functionBuffer);
+                Writer.WriteTypeReference(GlobalState.TypeNames[TypeSymbol.Object]);
+            }
+            else
+            {
+                Writer.WriteTypeReference(GlobalState.TypeNames[@class.BaseType]);
+            }
+            Writer.WriteLine();
+            Writer.WriteLine("{");
 
-                function.Body.Accept(block);
-
-                if (function.ReturnType == TypeSymbol.Void && block.FunctionState.CurrentStackDepth != 0)
-                {
-                    throw new InvalidOperationException($"{function.Name}: Stack should be 0, instead was {block.FunctionState.CurrentStackDepth}");
-                }
-
-                Writer.WriteLine($".maxstack {block.FunctionState.MaxStackDepth}");
-                Writer.Write(".locals init ");
-                WriteVariableList(block.FunctionState.Locals);
-                Writer.Write(Environment.NewLine);
-
-                Writer.Write(functionBuffer);
+            foreach (var field in @class.Fields)
+            {
+                WriteField(field);
             }
 
-            if (function.ReturnType == TypeSymbol.Void)
+            WriteConstructor(@class.Constructor!);
+
+            foreach (var method in @class.Methods)
             {
-                Writer.WriteLine("ret");
+                WriteMethod(method);
             }
 
             Writer.WriteLine("}");
+        }
+    }
+
+    private void WriteMethod(MethodSymbol method)
+    {
+        Writer.Write($".method public hidebysig instance ");
+        if (method.IsVirtual)
+        {
+            Writer.Write("virtual ");
+        }
+
+        WriteType(method.ReturnType);
+        Writer.Write(" ");
+        Writer.Write(method.Name);
+        WriteVariableList(method.Parameters);
+        Writer.WriteLine(" cil managed");
+
+        Writer.WriteLine();
+
+        WriteInnerFunction(method, true);
+
+        Writer.WriteLine();
+    }
+
+    private void WriteConstructor(ConstructorSymbol constructor)
+    {
+        Writer.Write(".method public hidebysig specialname rtspecialname instance void .ctor");
+
+        WriteVariableList(constructor?.Parameters ?? []);
+        Writer.WriteLine(" cil managed");
+        Writer.WriteLine("{");
+
+        WriteInnerFunction(constructor, true);
+
+        Writer.WriteLine("}");
+    }
+
+    private void WriteInnerFunction(FunctionLikeSymbol function, bool isInstance)
+    {
+        if (function.Body != null)
+        {
+            var functionBuffer = new StringWriter();
+            var block = new FunctionWriter(this, functionBuffer);
+
+            foreach (var arg in function.Parameters)
+            {
+                block.FunctionState.ParameterSlots[arg] = isInstance ? arg.Index + 1 : arg.Index;
+            }
+
+            function.Body.Accept(block);
+
+            if (function.ReturnType == TypeSymbol.Void && block.FunctionState.CurrentStackDepth != 0)
+            {
+                throw new InvalidOperationException($"{function.Name}: Stack should be 0, instead was {block.FunctionState.CurrentStackDepth}");
+            }
+
+            var maxStack = block.FunctionState.MaxStackDepth;
+            Writer.WriteLine($".maxstack {maxStack}");
+            Writer.Write(".locals init ");
+            WriteVariableList(block.FunctionState.Locals);
+            Writer.Write(Environment.NewLine);
+
+            Writer.Write(functionBuffer);
+        }
+
+        if (function.ReturnType == TypeSymbol.Void)
+        {
+            Writer.WriteLine("ret");
         }
     }
 
@@ -971,5 +1136,7 @@ public class ProgramWriter : IdlWriter
         Writer.WriteLine("{");
         WriteStaticFunctions();
         Writer.WriteLine("}");
+
+        WriteClasses();
     }
 }
