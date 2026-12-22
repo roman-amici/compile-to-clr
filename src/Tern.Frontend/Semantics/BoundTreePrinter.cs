@@ -34,9 +34,6 @@ public sealed class BoundTreePrinter : IBoundExprVisitor<object?>, IBoundStmtVis
             {
                 string chain = ctor.BaseConstructor != null ? $" -> {ctor.BaseConstructor}" : "";
                 Function((ctor.IsImplicit ? "implicit " : "") + "ctor " + ctor + chain, ctor);
-                _indent++;
-                foreach (var arg in ctor.BaseConstructorArguments) Child(arg, "base arg");
-                _indent--;
             }
             foreach (var m in type.Methods)
             {
@@ -166,6 +163,13 @@ public sealed class BoundTreePrinter : IBoundExprVisitor<object?>, IBoundStmtVis
     {
         Line("ExpressionStatement");
         Child(stmt.Expression);
+        return null;
+    }
+
+    public object? VisitBaseConstructorCall(BoundBaseConstructorCall stmt)
+    {
+        Line($"BaseConstructorCall {stmt.Constructor}");
+        foreach (var arg in stmt.Arguments) Child(arg);
         return null;
     }
 

@@ -106,9 +106,62 @@ public sealed class TypeCheckerTests
             class B : A { init() { super.init(42); } }
             fun main(): void {}
             """);
+        var aCtor = program.Types.Single(t => t.Name == "A").Constructor!;
         var ctor = program.Types.Single(t => t.Name == "B").Constructor!;
-        Assert.AreSame(program.Types.Single(t => t.Name == "A").Constructor, ctor.BaseConstructor);
-        Assert.AreEqual(42, ((BoundLiteral)ctor.BaseConstructorArguments.Single()).Value);
-        Assert.AreEqual(0, ctor.Body!.Statements.Count); // the super.init call is not part of the body
+        Assert.AreSame(aCtor, ctor.BaseConstructor);
+
+        // super.init(42) becomes the first (and here only) statement of the body.
+        var baseCall = (BoundBaseConstructorCall)ctor.Body!.Statements.Single();
+        Assert.AreSame(aCtor, baseCall.Constructor);
+        Assert.AreEqual(42, ((BoundLiteral)baseCall.Arguments.Single()).Value);
+    }
+
+    [TestMethod]
+    public void ImplicitConstructorHasBodyThatCallsBase()
+    {
+        var program = Check("""
+            class A { init() { var x = 1; } }
+            class B : A {}
+            fun main(): void {}
+            """);
+        var ctor = program.Types.Single(t => t.Name == "B").Constructor!;
+        Assert.IsTrue(ctor.IsImplicit);
+        var baseCall = (BoundBaseConstructorCall)ctor.Body!.Statements.Single();
+        Assert.AreSame(program.Types.Single(t => t.Name == "A").Constructor, baseCall.Constructor);
+        Assert.IsEmpty(baseCall.Arguments);
+    }
+
+    [TestMethod]
+    public void ClassWithoutBaseChainsToObjectConstructor()
+    {
+        var program = Check("""
+            class Implicit {}
+            class Explicit { var n: int; init(n: int) { this.n = n; } }
+            fun main(): void {}
+            """);
+        foreach (var type in program.Types)
+        {
+            var ctor = type.Constructor!;
+            Assert.AreSame(ConstructorSymbol.Object, ctor.BaseConstructor, type.Name);
+            var baseCall = (BoundBaseConstructorCall)ctor.Body!.Statements[0];
+            Assert.AreSame(ConstructorSymbol.Object, baseCall.Constructor, type.Name);
+        }
+        Assert.IsTrue(ConstructorSymbol.Object.IsObjectConstructor);
+        Assert.IsFalse(ConstructorSymbol.Object.IsImplicit);
+        Assert.AreSame(TypeSymbol.Object, ConstructorSymbol.Object.DeclaringType);
+    }
+
+    [TestMethod]
+    public void StructConstructorHasNoBaseCall()
+    {
+        var program = Check("""
+            struct P { var x: int; init(x: int) { this.x = x; } }
+            struct Q { var y: int; }
+            fun main(): void {}
+            """);
+        var ctor = program.Types.Single(t => t.Name == "P").Constructor!;
+        Assert.IsNull(ctor.BaseConstructor);
+        Assert.IsFalse(ctor.Body!.Statements.OfType<BoundBaseConstructorCall>().Any());
+        Assert.IsNull(program.Types.Single(t => t.Name == "Q").Constructor); // Q() is still the zero value
     }
 }

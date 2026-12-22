@@ -383,6 +383,22 @@ public interface IBoundStmtVisitor<R>
     R VisitContinue(BoundContinue stmt);
     R VisitReturn(BoundReturn stmt);
     R VisitSwitch(BoundSwitch stmt);
+    R VisitBaseConstructorCall(BoundBaseConstructorCall stmt);
+}
+
+/// <summary>
+/// Runs the base constructor on <c>this</c>: <c>super.init(args)</c>, or the call inserted when a class
+/// constructor (including a synthesized one) has none. Always the first statement of a class
+/// constructor's body, and appears nowhere else. <see cref="Constructor"/> is
+/// <see cref="ConstructorSymbol.Object"/> for a class without a base class.
+/// (IL: <c>ldarg.0</c>, the arguments, <c>call instance void Base::.ctor(...)</c>.)
+/// </summary>
+public sealed class BoundBaseConstructorCall(int line, ConstructorSymbol constructor, List<BoundExpr> arguments)
+    : BoundStmt(line)
+{
+    public ConstructorSymbol Constructor { get; } = constructor;
+    public List<BoundExpr> Arguments { get; } = arguments;
+    public override R Accept<R>(IBoundStmtVisitor<R> visitor) => visitor.VisitBaseConstructorCall(this);
 }
 
 public sealed class BoundBlock(int line, List<BoundStmt> statements) : BoundStmt(line)

@@ -456,18 +456,24 @@ public sealed partial class TypeChecker : Expr.IVisitor<BoundExpr>, Stmt.IVisito
         var errorToken = ctor.Declaration?.Name ?? type.Declaration.Name;
         int skip = 0;
 
+        // Class constructors always chain to a base constructor, System.Object's if there is no base
+        // class. Struct constructors have none.
+        var baseCtor = type.IsClass ? type.BaseType?.Constructor ?? ConstructorSymbol.Object : null;
+        ctor.BaseConstructor = baseCtor;
+        var baseArguments = new List<BoundExpr>();
+        int baseCallLine = errorToken.Line;
+
         if (body.Count > 0 &&
             body[0] is Stmt.Expression { Expr: Expr.Call { Callee: Expr.Super { Method.Lexeme: "init" } } superCall })
         {
             skip = 1;
             var superToken = ((Expr.Super)superCall.Callee).Keyword;
-            if (type.BaseType?.Constructor is { } baseCtor)
+            baseCallLine = superToken.Line;
+            if (type.BaseType != null && baseCtor != null)
             {
-                ctor.BaseConstructor = baseCtor;
                 _inBaseConstructorArguments = true;
-                ctor.BaseConstructorArguments.AddRange(
-                    BindArguments(superCall.Paren, baseCtor.Parameters.Select(p => p.Type).ToList(),
-                        superCall.Arguments, $"'{type.BaseType.Name}' constructor"));
+                baseArguments = BindArguments(superCall.Paren, baseCtor.Parameters.Select(p => p.Type).ToList(),
+                    superCall.Arguments, $"'{type.BaseType.Name}' constructor");
                 _inBaseConstructorArguments = false;
             }
             else
@@ -475,17 +481,18 @@ public sealed partial class TypeChecker : Expr.IVisitor<BoundExpr>, Stmt.IVisito
                 Error(superToken, $"'{type.Name}' has no base class, so it cannot call 'super.init'.");
             }
         }
-        else if (type.BaseType?.Constructor is { } baseCtor)
+        else if (type.BaseType != null && baseCtor is { Parameters.Count: > 0 })
         {
-            ctor.BaseConstructor = baseCtor;
-            if (baseCtor.Parameters.Count > 0)
-            {
-                Error(errorToken,
-                    $"The constructor of base class '{type.BaseType.Name}' takes arguments; call 'super.init(...)' as the first statement of 'init'.");
-            }
+            Error(errorToken,
+                $"The constructor of base class '{type.BaseType.Name}' takes arguments; call 'super.init(...)' as the first statement of 'init'.");
         }
 
-        ctor.Body = BindStatements(body.Skip(skip).ToList(), errorToken.Line);
+        var block = BindStatements(body.Skip(skip).ToList(), errorToken.Line);
+        if (baseCtor != null)
+        {
+            block.Statements.Insert(0, new BoundBaseConstructorCall(baseCallLine, baseCtor, baseArguments));
+        }
+        ctor.Body = block;
         EndBody();
     }
 

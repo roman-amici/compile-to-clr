@@ -250,22 +250,34 @@ public sealed class ConstructorSymbol : FunctionLikeSymbol
         Declaration = declaration;
     }
 
-    public NamedTypeSymbol DeclaringType { get; }
-
-    /// <summary>The <c>init</c> declaration, or null if this constructor was synthesized.</summary>
-    public Stmt.Function? Declaration { get; }
-
-    public bool IsImplicit => Declaration == null;
+    private ConstructorSymbol(TypeSymbol declaringType) : base("init") => DeclaringType = declaringType;
 
     /// <summary>
-    /// For classes: the base-class constructor this constructor chains to (null if the class has
-    /// no base class, in which case it chains to <c>System.Object..ctor</c>).
-    /// Always null for structs.
+    /// <c>System.Object..ctor()</c>: the base constructor of every class without a base class.
+    /// It has no parameters and no <see cref="FunctionLikeSymbol.Body"/>; calling it does nothing
+    /// observable, so the interpreter skips it, and a compiler emits a call to the BCL constructor.
+    /// </summary>
+    public static readonly ConstructorSymbol Object = new(TypeSymbol.Object);
+
+    /// <summary>The type this constructs: a <see cref="NamedTypeSymbol"/>, or <see cref="TypeSymbol.Object"/> for <see cref="Object"/>.</summary>
+    public TypeSymbol DeclaringType { get; }
+
+    /// <summary>The <c>init</c> declaration, or null if this constructor was synthesized (or is <see cref="Object"/>).</summary>
+    public Stmt.Function? Declaration { get; }
+
+    public bool IsObjectConstructor => ReferenceEquals(this, Object);
+
+    /// <summary>True for a parameterless constructor synthesized because the class declares no <c>init</c>.</summary>
+    public bool IsImplicit => Declaration == null && !IsObjectConstructor;
+
+    /// <summary>
+    /// For classes: the constructor this one chains to: the base class's constructor, or
+    /// <see cref="Object"/> if there is no base class. Never null for a class constructor; null for
+    /// struct constructors and for <see cref="Object"/> itself.
+    /// The call itself is the first statement of <see cref="FunctionLikeSymbol.Body"/>, a
+    /// <see cref="BoundBaseConstructorCall"/>.
     /// </summary>
     public ConstructorSymbol? BaseConstructor { get; internal set; }
-
-    /// <summary>Arguments passed to <see cref="BaseConstructor"/> (from <c>super.init(...)</c>, or empty).</summary>
-    public List<BoundExpr> BaseConstructorArguments { get; } = new();
 
     public override string ToString() => $"{DeclaringType.Name}.{base.ToString()}";
 }

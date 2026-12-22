@@ -126,13 +126,6 @@ public sealed class Interpreter : IBoundExprVisitor<object?>, IBoundStmtVisitor<
         _frame = new Frame(arguments, new object?[function.Locals.Count], thisValue);
         try
         {
-            if (function is ConstructorSymbol { BaseConstructor: { } baseCtor } ctor)
-            {
-                // Base constructor arguments are evaluated in the derived constructor's frame.
-                var baseArgs = EvaluateAll(ctor.BaseConstructorArguments);
-                Invoke(baseCtor, thisValue, baseArgs);
-            }
-
             _returnValue = null;
             Execute(function.Body!);
             var result = _returnValue;
@@ -441,6 +434,16 @@ public sealed class Interpreter : IBoundExprVisitor<object?>, IBoundStmtVisitor<
     public Completion VisitExpressionStatement(BoundExpressionStatement stmt)
     {
         Evaluate(stmt.Expression);
+        return Completion.Normal;
+    }
+
+    public Completion VisitBaseConstructorCall(BoundBaseConstructorCall stmt)
+    {
+        // System.Object's constructor does nothing. Arguments are evaluated in the derived constructor's frame.
+        if (stmt.Constructor.IsObjectConstructor) return Completion.Normal;
+
+        var arguments = EvaluateAll(stmt.Arguments);
+        Invoke(stmt.Constructor, _frame.This, arguments);
         return Completion.Normal;
     }
 

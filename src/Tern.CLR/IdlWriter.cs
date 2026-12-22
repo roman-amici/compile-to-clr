@@ -732,6 +732,24 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         throw new NotImplementedException();
     }
 
+    public object? VisitBaseConstructorCall(BoundBaseConstructorCall stmt)
+    {
+        var before = FunctionState.MaxStackDepth;
+        Writer.WriteLoadArg(0);
+        foreach (var arg in stmt.Arguments)
+        {
+            arg.Accept(this);
+        }
+        Writer.Write("call ");
+
+        var func = GlobalState.FunctionNames[stmt.Constructor];
+        Writer.WriteFunctionReference(func);
+
+        FunctionState.MaxStackDepth = before;
+
+        return null;
+    }
+
     public object? VisitVariableDeclaration(BoundVariableDeclaration stmt)
     {
         var slot = FunctionState.AddLocal(stmt.Local);
@@ -847,6 +865,14 @@ public class ProgramWriter : IdlWriter
             AssemblyName = string.Empty,
             Namespace = string.Empty,
             TypeName = "null"
+        });
+
+        GlobalState.FunctionNames.Add(ConstructorSymbol.Object, new FunctionReference()
+        {
+            ClassName = GlobalState.TypeNames[TypeSymbol.Object],
+            FunctionName = ".ctor",
+            ParameterTypes = [],
+            ReturnType = GlobalState.TypeNames[TypeSymbol.Void]
         });
 
         foreach (var @class in Program.Types.Where(x => x.IsClass))
@@ -1010,8 +1036,6 @@ public class ProgramWriter : IdlWriter
             Writer.WriteLine("}");
         }
     }
-
-
 
     private void WriteField(FieldSymbol field)
     {
