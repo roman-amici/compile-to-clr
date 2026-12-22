@@ -9,7 +9,8 @@ namespace Tern.CLR;
 public struct MethodReference
 {
     FunctionReference FunctionDefinition { get; init; }
-    // Other stuff
+
+
 }
 
 public struct FunctionReference
@@ -123,6 +124,7 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
     {
         Writer = buffer;
     }
+
 
     public FunctionBodyState FunctionState { get; } = new();
 
@@ -569,17 +571,34 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitBreak(BoundBreak stmt)
     {
-        throw new NotImplementedException();
+        var label = FunctionState.LoopLabels[stmt.Target];
+        Writer.WriteBranch(label);
+
+        return null;
     }
 
     public object? VisitContinue(BoundContinue stmt)
     {
-        throw new NotImplementedException();
+        var label = FunctionState.LoopLabels[stmt.Target];
+        Writer.WriteBranch(label);
+
+        return null;
     }
 
     public object? VisitDoWhile(BoundDoWhile stmt)
     {
-        throw new NotImplementedException();
+        var conditionLabel = FunctionState.AddLoopLabel(stmt.ContinueLabel, "BRANCH_DO_CONDITION");
+        var endLabel = FunctionState.AddLoopLabel(stmt.BreakLabel, "BRANCH_DO_END");
+
+        var startLabel = FunctionState.NextLabel("DO_START");
+        Writer.WriteLabel(startLabel);
+        stmt.Body.Accept(this);
+        Writer.WriteLabel(conditionLabel);
+        stmt.Condition.Accept(this);
+        BrTrue(startLabel);
+        Writer.WriteLabel(endLabel);
+
+        return null;
     }
 
     public void VisitExpressionStatement(BoundExpr expr)
@@ -674,7 +693,16 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitWhile(BoundWhile stmt)
     {
-        throw new NotImplementedException();
+        var conditionLabel = FunctionState.AddLoopLabel(stmt.ContinueLabel, "BRANCH_WHILE_CONDITION");
+        var endLabel = FunctionState.AddLoopLabel(stmt.BreakLabel, "BRANCH_WHILE_END");
+
+        Writer.WriteLabel(conditionLabel);
+        stmt.Condition.Accept(this);
+        BrFalse(endLabel);
+        stmt.Body.Accept(this);
+        Writer.WriteLabel(endLabel);
+
+        return null;
     }
 }
 
