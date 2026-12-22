@@ -109,7 +109,7 @@ public static class MetadataWriter
     {
         writer.WriteTypeReference(reference.ReturnType);
         writer.Write(" ");
-        writer.WriteTypeReference(reference.StaticClass);
+        writer.WriteTypeReference(reference.ClassName);
         writer.Write("::");
         writer.Write(reference.FunctionName);
         writer.Write("(");

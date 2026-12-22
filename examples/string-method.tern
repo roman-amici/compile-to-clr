@@ -1,0 +1,4 @@
+fun main(): void {
+    var x : string = "Hello";
+    println(substring(x,0,3));
+}

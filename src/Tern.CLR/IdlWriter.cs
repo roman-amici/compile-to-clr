@@ -8,14 +8,13 @@ namespace Tern.CLR;
 
 public struct MethodReference
 {
-    FunctionReference FunctionDefinition { get; init; }
-
-
+    public required FunctionReference FunctionDefinition { get; init; }
+    public required bool IsInstance { get; init; }
 }
 
 public struct FunctionReference
 {
-    public required TypeReference StaticClass { get; init; }
+    public required TypeReference ClassName { get; init; }
     public required string FunctionName { get; init; }
     public required TypeReference ReturnType { get; init; }
     public required TypeReference[] ParameterTypes { get; init; }
@@ -42,7 +41,11 @@ public class GlobalState
     public Dictionary<MethodSymbol, MethodReference> MethodNames { get; } = new();
     public Dictionary<FunctionSymbol, FunctionReference> FunctionNames { get; } = new();
     public Dictionary<TypeSymbol, TypeReference> TypeNames { get; } = new();
+    // Built-in static functions like Print.
     public Dictionary<BuiltinMethodSymbol, FunctionReference> BuiltinStatics { get; } = new();
+
+    // Methods of builtin types like string.length.
+    public Dictionary<BuiltinMethodSymbol, MethodReference> BuiltinMethods { get; } = new();
 }
 
 public abstract class IdlWriter
@@ -219,22 +222,42 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitBuiltinCall(BoundBuiltinCall expr)
     {
-        // TODO: deal with non-static (method like) functions
+        var depthBefore = FunctionState.CurrentStackDepth;
+
+        FunctionReference func;
+        bool callVirt = false;
         if (expr.Receiver != null)
         {
-            throw new NotImplementedException("Method builtins not accepted");
+            // Push method reference or "this" to the stack
+            expr.Receiver.Accept(this);
+            var method = GlobalState.BuiltinMethods[expr.Builtin];
+            func = method.FunctionDefinition;
+
+            if (expr.Receiver.Type.IsReferenceType)
+            {
+                callVirt = true;
+            }
+        }
+        else
+        {
+            func = GlobalState.BuiltinStatics[expr.Builtin];
         }
 
-        var func = GlobalState.BuiltinStatics[expr.Builtin];
-
         // TODO: unify with call expr
-        var depthBefore = FunctionState.CurrentStackDepth;
+
         foreach (var arg in expr.Arguments)
         {
             arg.Accept(this);
         }
 
-        Writer.Write("call ");
+        if (callVirt)
+        {
+            Writer.Write("callvirt ");
+        }
+        else
+        {
+            Writer.Write("call ");
+        }
 
         Writer.WriteFunctionReference(func);
         Writer.Write(Environment.NewLine);
@@ -809,23 +832,42 @@ public class ProgramWriter : IdlWriter
             {
                 if (overload.ReceiverType != null)
                 {
-                    continue;
-                }
-
-                GlobalState.BuiltinStatics.Add(overload, new FunctionReference
-                {
-                    StaticClass = new TypeReference
+                    GlobalState.BuiltinMethods.Add(overload, new MethodReference
                     {
-                        AssemblyName = overload.AssemblyName,
-                        Namespace = overload.Namespace,
-                        TypeName = overload.TypeName,
-                    },
-                    FunctionName = overload.MetadataName,
-                    ParameterTypes = overload.SignatureParameterTypes
-                        .Select(x => GlobalState.TypeNames[x])
-                        .ToArray(),
-                    ReturnType = GlobalState.TypeNames[overload.ReturnType]
-                });
+                        FunctionDefinition = new FunctionReference()
+                        {
+                            ClassName = new TypeReference
+                            {
+                                AssemblyName = overload.AssemblyName,
+                                Namespace = overload.Namespace,
+                                TypeName = overload.TypeName,
+                            },
+                            FunctionName = overload.MetadataName,
+                            ParameterTypes = overload.SignatureParameterTypes
+                                            .Select(x => GlobalState.TypeNames[x])
+                                            .ToArray(),
+                            ReturnType = GlobalState.TypeNames[overload.ReturnType]
+                        },
+                        IsInstance = overload.IsInstance
+                    });
+                }
+                else
+                {
+                    GlobalState.BuiltinStatics.Add(overload, new FunctionReference
+                    {
+                        ClassName = new TypeReference
+                        {
+                            AssemblyName = overload.AssemblyName,
+                            Namespace = overload.Namespace,
+                            TypeName = overload.TypeName,
+                        },
+                        FunctionName = overload.MetadataName,
+                        ParameterTypes = overload.SignatureParameterTypes
+                                            .Select(x => GlobalState.TypeNames[x])
+                                            .ToArray(),
+                        ReturnType = GlobalState.TypeNames[overload.ReturnType]
+                    });
+                }
             }
         }
     }
@@ -836,7 +878,7 @@ public class ProgramWriter : IdlWriter
         {
             GlobalState.FunctionNames.Add(func, new FunctionReference
             {
-                StaticClass = ProgramType,
+                ClassName = ProgramType,
                 FunctionName = func.Name,
                 ReturnType = GlobalState.TypeNames[func.ReturnType],
                 ParameterTypes = func.Parameters
