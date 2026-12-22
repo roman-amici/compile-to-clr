@@ -205,24 +205,9 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
     {
         expr.Value.Accept(this);
 
-        // TODO: Should this be a mini resolver?
         if (expr.Target is BoundVariable variable)
         {
-            if (variable.Variable is LocalSymbol local)
-            {
-                var slot = FunctionState.LocalSlots[local];
-                SetLocal(slot);
-                // Tern assignment is an expression with a return value
-                LoadLocal(slot);
-                return null;
-            }
-            else if (variable.Variable is ParameterSymbol param)
-            {
-                var slot = FunctionState.ParameterSlots[param];
-                SetArg(slot);
-                LoadArg(slot);
-                return null;
-            }
+            SetVariable(variable.Variable, true);
         }
 
         throw new NotImplementedException();
@@ -233,59 +218,8 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         // Update max depth by 2, end with two values on the stack
         expr.Left.Accept(this);
         expr.Right.Accept(this);
-        switch (expr.Operator)
-        {
-            case BinaryOperatorKind.Add:
-                // TODO: Concat behavior
-                Writer.WriteAdd();
 
-                break;
-            case BinaryOperatorKind.Subtract:
-                Writer.WriteSub();
-                break;
-
-            case BinaryOperatorKind.Multiply:
-                Writer.WriteMul();
-                break;
-
-            case BinaryOperatorKind.Divide:
-                Writer.WriteDiv();
-                break;
-
-            case BinaryOperatorKind.Remainder:
-                Writer.WriteRemainder();
-                break;
-
-            case BinaryOperatorKind.Equal:
-                Writer.WriteEq();
-                break;
-
-            case BinaryOperatorKind.NotEqual:
-                Writer.WriteNotEqual();
-                break;
-
-            case BinaryOperatorKind.Greater:
-                Writer.WriteGt();
-                break;
-
-            case BinaryOperatorKind.GreaterOrEqual:
-                Writer.WriteGtEq();
-                break;
-
-            case BinaryOperatorKind.Less:
-                Writer.WriteLt();
-                break;
-
-            case BinaryOperatorKind.LessOrEqual:
-                Writer.WriteLtEq();
-                break;
-
-            default:
-                throw new NotImplementedException();
-        }
-
-        // End with one value on the stack
-        FunctionState.CurrentStackDepth--;
+        WriteOperator(expr.Operator);
 
         return null;
     }
@@ -341,9 +275,86 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         return null;
     }
 
+    private void LoadConstant(int value)
+    {
+        Writer.WriteLoadConstant(value);
+        FunctionState.CurrentStackDepth++;
+    }
+
     public object? VisitCompoundAssignment(BoundCompoundAssignment expr)
     {
-        throw new NotImplementedException();
+        expr.Target.Accept(this);
+        expr.Value.Accept(this);
+
+        WriteOperator(expr.Operator);
+
+        if (expr.Target is BoundVariable ident)
+        {
+            SetVariable(ident.Variable, true);
+        }
+        else
+        {
+            throw new NotImplementedException();
+        }
+
+        return null;
+    }
+
+    private void WriteOperator(BinaryOperatorKind op)
+    {
+        switch (op)
+        {
+            case BinaryOperatorKind.Add:
+                // TODO: Concat behavior
+                Writer.WriteAdd();
+
+                break;
+            case BinaryOperatorKind.Subtract:
+                Writer.WriteSub();
+                break;
+
+            case BinaryOperatorKind.Multiply:
+                Writer.WriteMul();
+                break;
+
+            case BinaryOperatorKind.Divide:
+                Writer.WriteDiv();
+                break;
+
+            case BinaryOperatorKind.Remainder:
+                Writer.WriteRemainder();
+                break;
+
+            case BinaryOperatorKind.Equal:
+                Writer.WriteEq();
+                break;
+
+            case BinaryOperatorKind.NotEqual:
+                Writer.WriteNotEqual();
+                break;
+
+            case BinaryOperatorKind.Greater:
+                Writer.WriteGt();
+                break;
+
+            case BinaryOperatorKind.GreaterOrEqual:
+                Writer.WriteGtEq();
+                break;
+
+            case BinaryOperatorKind.Less:
+                Writer.WriteLt();
+                break;
+
+            case BinaryOperatorKind.LessOrEqual:
+                Writer.WriteLtEq();
+                break;
+
+            default:
+                throw new NotImplementedException();
+        }
+
+        // End with one value on the stack
+        FunctionState.CurrentStackDepth--;
     }
 
     public object? VisitConditional(BoundConditional expr)
@@ -374,9 +385,70 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
         throw new NotImplementedException();
     }
 
+    private void SetVariable(VariableSymbol variable, bool pushResult)
+    {
+        if (variable is LocalSymbol local)
+        {
+            SetLocal(local.Index);
+
+            if (pushResult)
+            {
+                LoadLocal(local.Index);
+            }
+
+        }
+        else if (variable is ParameterSymbol arg)
+        {
+            SetArg(arg.Index);
+
+            if (pushResult)
+            {
+                LoadArg(arg.Index);
+            }
+        }
+        else
+        {
+            throw new NotImplementedException();
+        }
+    }
+
+    private void Dup()
+    {
+        Writer.WriteDup();
+        FunctionState.CurrentStackDepth++;
+    }
+
     public object? VisitIncrement(BoundIncrement expr)
     {
-        throw new NotImplementedException();
+        expr.Target.Accept(this);
+        if (!expr.IsPrefix)
+        {
+            Dup();
+        }
+
+        LoadConstant(1);
+
+        if (expr.IsIncrement)
+        {
+            Writer.WriteAdd();
+            FunctionState.CurrentStackDepth--;
+        }
+        else
+        {
+            Writer.WriteSub();
+            FunctionState.CurrentStackDepth--;
+        }
+
+        if (expr.Target is BoundVariable ident)
+        {
+            SetVariable(ident.Variable, expr.IsPrefix);
+        }
+        else
+        {
+            throw new NotImplementedException();
+        }
+
+        return null;
     }
 
     public object? VisitLiteral(BoundLiteral expr)
@@ -386,17 +458,16 @@ public class ExpressionWriter : FunctionBodyWriter, IBoundExprVisitor<object?>
             throw new InvalidOperationException("Value shouldn't be null?");
         }
 
-        FunctionState.CurrentStackDepth++;
         if (expr.Type == TypeSymbol.Int)
         {
-
-            Writer.WriteLoadConstant((int)expr.Value!);
+            LoadConstant((int)expr.Value!);
             return null;
         }
 
         if (expr.Type == TypeSymbol.String)
         {
             Writer.WriteLoadString(expr.Value!.ToString()!);
+            FunctionState.CurrentStackDepth++;
             return null;
         }
 

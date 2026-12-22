@@ -139,6 +139,11 @@ public static class MetadataWriter
         }
     }
 
+    public static void WriteDup(this TextWriter writer)
+    {
+        writer.WriteLine("dup");
+    }
+
     public static void WriteTrue(this TextWriter writer)
     {
         writer.WriteLoadConstant(1);
