@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Tern.Semantics;
+using Tern.Syntax;
 
 namespace Tern.CLR;
 
@@ -21,11 +22,20 @@ public struct FunctionReference
     public required TypeReference[] ParameterTypes { get; init; }
 }
 
+public enum TypeKind
+{
+    Primitive,
+    Class,
+    Struct
+}
+
 public struct TypeReference
 {
     public required string AssemblyName { get; init; }
     public required string Namespace { get; init; }
-    public required string TypeName { get; set; }
+    public required string TypeName { get; init; }
+
+    public required TypeKind Kind { get; init; }
 
     public override string ToString()
     {
@@ -205,14 +215,24 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitAssignment(BoundAssignment expr)
     {
-        expr.Value.Accept(this);
-
         if (expr.Target is BoundVariable variable)
         {
+            expr.Value.Accept(this);
             SetVariable(variable.Variable, true);
         }
+        else if (expr.Target is BoundFieldAccess fieldAccess)
+        {
+            fieldAccess.Receiver.Accept(this);
+            expr.Value.Accept(this);
 
-        throw new NotImplementedException();
+            SetField(fieldAccess);
+        }
+        else
+        {
+            throw new NotImplementedException();
+        }
+
+        return null;
     }
 
     public object? VisitBinary(BoundBinary expr)
@@ -315,7 +335,16 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitCompoundAssignment(BoundCompoundAssignment expr)
     {
+        if (expr.Target is BoundFieldAccess fa)
+        {
+            // Push the reference on the stack
+            fa.Receiver.Accept(this);
+        }
+
+        // Push the current value onto the stack
         expr.Target.Accept(this);
+
+        // Push the update value onto the stack
         expr.Value.Accept(this);
 
         WriteOperator(expr.Operator);
@@ -323,6 +352,10 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         if (expr.Target is BoundVariable ident)
         {
             SetVariable(ident.Variable, true);
+        }
+        else if (expr.Target is BoundFieldAccess fieldAccess)
+        {
+            SetField(fieldAccess);
         }
         else
         {
@@ -412,9 +445,49 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         throw new NotImplementedException();
     }
 
+    private void LoadField(BoundFieldAccess expr)
+    {
+        expr.Receiver.Accept(this);
+        Writer.Write("ldfld ");
+
+        var fieldType = GlobalState.TypeNames[expr.Type];
+        Writer.WriteTypeReference(fieldType);
+
+        Writer.Write(" ");
+
+        var fieldName = GlobalState.FieldNames[expr.Field];
+        Writer.WriteFieldReference(fieldName);
+        Writer.WriteLine();
+
+        // Pop the receiver, push the value. No stack change.
+    }
+
+    private void SetField(BoundFieldAccess expr)
+    {
+        // Assumes the value  and receiver are already on the stack
+        Writer.Write("stfld ");
+
+        var fieldType = GlobalState.TypeNames[expr.Type];
+        Writer.WriteTypeReference(fieldType);
+
+        Writer.Write(" ");
+
+        var fieldName = GlobalState.FieldNames[expr.Field];
+        Writer.WriteFieldReference(fieldName);
+        Writer.WriteLine();
+
+        // Pop receiver and value
+        FunctionState.CurrentStackDepth -= 2;
+
+        // Reload the field since this is an expression statement
+        LoadField(expr);
+    }
+
     public object? VisitFieldAccess(BoundFieldAccess expr)
     {
-        throw new NotImplementedException();
+        LoadField(expr);
+
+        return null;
     }
 
     private void SetVariable(VariableSymbol variable, bool pushResult)
@@ -453,11 +526,22 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitIncrement(BoundIncrement expr)
     {
-        expr.Target.Accept(this);
-        if (!expr.IsPrefix)
+
+        if (expr.Target is BoundFieldAccess field)
         {
-            Dup();
+            // Push ref on the stack
+            field.Receiver.Accept(this);
+
+            // TODO: Handle prefix for fields
         }
+        else
+        {
+            if (!expr.IsPrefix)
+            {
+                Dup();
+            }
+        }
+        expr.Target.Accept(this);
 
         LoadConstant(1);
 
@@ -475,6 +559,10 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         if (expr.Target is BoundVariable ident)
         {
             SetVariable(ident.Variable, expr.IsPrefix);
+        }
+        else if (expr.Target is BoundFieldAccess fieldAccess)
+        {
+            SetField(fieldAccess);
         }
         else
         {
@@ -538,7 +626,21 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitMethodCall(BoundMethodCall expr)
     {
-        throw new NotImplementedException();
+        // Push receiver
+        expr.Receiver.Accept(this);
+
+        foreach (var arg in expr.Arguments)
+        {
+            arg.Accept(this);
+        }
+
+        Writer.Write("callvirt instance ");
+
+        var method = GlobalState.MethodNames[expr.Method];
+        Writer.WriteFunctionReference(method.FunctionDefinition);
+        Writer.WriteLine();
+
+        return null;
     }
 
     public object? VisitObjectCreation(BoundObjectCreation expr)
@@ -562,7 +664,9 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitThis(BoundThis expr)
     {
-        throw new NotImplementedException();
+        LoadArg(0);
+
+        return null;
     }
 
     public object? VisitTypeTest(BoundTypeTest expr)
@@ -595,7 +699,8 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
     {
         if (expr.Variable is ParameterSymbol param)
         {
-            LoadArg(param.Index);
+            var slot = FunctionState.ParameterSlots[param];
+            LoadArg(slot);
         }
         else if (expr.Variable is LocalSymbol local)
         {
@@ -734,18 +839,19 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitBaseConstructorCall(BoundBaseConstructorCall stmt)
     {
-        var before = FunctionState.MaxStackDepth;
-        Writer.WriteLoadArg(0);
+        var before = FunctionState.CurrentStackDepth;
+        LoadArg(0);
         foreach (var arg in stmt.Arguments)
         {
             arg.Accept(this);
         }
-        Writer.Write("call ");
+        Writer.Write("call instance ");
 
         var func = GlobalState.FunctionNames[stmt.Constructor];
         Writer.WriteFunctionReference(func);
+        Writer.WriteLine();
 
-        FunctionState.MaxStackDepth = before;
+        FunctionState.CurrentStackDepth = before;
 
         return null;
     }
@@ -786,7 +892,8 @@ public class ProgramWriter : IdlWriter
     {
         AssemblyName = string.Empty,
         Namespace = string.Empty,
-        TypeName = "Program"
+        TypeName = "Program",
+        Kind = TypeKind.Primitive
     };
 
     public static void WriteProgram(BoundProgram program, TextWriter writer)
@@ -808,63 +915,72 @@ public class ProgramWriter : IdlWriter
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "int32"
+            TypeName = "int32",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.TypeNames.Add(TypeSymbol.String, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "string"
+            TypeName = "string",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.TypeNames.Add(TypeSymbol.Void, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "void"
+            TypeName = "void",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.TypeNames.Add(TypeSymbol.Object, new TypeReference
         {
             AssemblyName = "System.Runtime",
             Namespace = "System",
-            TypeName = "Object"
+            TypeName = "Object",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.TypeNames.Add(TypeSymbol.Bool, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "bool"
+            TypeName = "bool",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.TypeNames.Add(TypeSymbol.Char, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "char"
+            TypeName = "char",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.TypeNames.Add(TypeSymbol.Double, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "double"
+            TypeName = "double",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.TypeNames.Add(TypeSymbol.Long, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "long"
+            TypeName = "long",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.TypeNames.Add(TypeSymbol.Null, new TypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "null"
+            TypeName = "null",
+            Kind = TypeKind.Primitive
         });
 
         GlobalState.FunctionNames.Add(ConstructorSymbol.Object, new FunctionReference()
@@ -887,7 +1003,8 @@ public class ProgramWriter : IdlWriter
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = @class.Name
+            TypeName = @class.Name,
+            Kind = TypeKind.Class
         };
         GlobalState.TypeNames.Add(@class, classRef);
 
@@ -945,6 +1062,7 @@ public class ProgramWriter : IdlWriter
                                 AssemblyName = overload.AssemblyName,
                                 Namespace = overload.Namespace,
                                 TypeName = overload.TypeName,
+                                Kind = TypeKind.Primitive
                             },
                             FunctionName = overload.MetadataName,
                             ParameterTypes = overload.SignatureParameterTypes
@@ -964,6 +1082,7 @@ public class ProgramWriter : IdlWriter
                             AssemblyName = overload.AssemblyName,
                             Namespace = overload.Namespace,
                             TypeName = overload.TypeName,
+                            Kind = TypeKind.Primitive
                         },
                         FunctionName = overload.MetadataName,
                         ParameterTypes = overload.SignatureParameterTypes
@@ -1040,7 +1159,7 @@ public class ProgramWriter : IdlWriter
     private void WriteField(FieldSymbol field)
     {
         Writer.Write(".field public ");
-        Writer.WriteTypeReference(GlobalState.TypeNames[field.DeclaringType]);
+        Writer.WriteTypeReference(GlobalState.TypeNames[field.Type]);
         Writer.WriteLine($" {field.Name}");
     }
 
@@ -1102,7 +1221,7 @@ public class ProgramWriter : IdlWriter
     {
         Writer.Write(".method public hidebysig specialname rtspecialname instance void .ctor");
 
-        WriteVariableList(constructor?.Parameters ?? []);
+        WriteVariableList(constructor.Parameters);
         Writer.WriteLine(" cil managed");
         Writer.WriteLine("{");
 

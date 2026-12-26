@@ -1,0 +1,18 @@
+class A {
+    init(n : int){
+        print("A: ");
+        println(n);
+    }
+}
+
+class B : A {
+    init(n : int){
+        super.init(n-1);
+        print("B: ");
+        println(n);
+    }
+}
+
+fun main() : void {
+    B(3);
+}

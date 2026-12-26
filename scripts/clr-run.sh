@@ -20,8 +20,17 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 out="$root/.program"
 mkdir -p "$out"
 
+# Build separately: when `dotnet run` rebuilds, it prints compiler warnings to stdout, which
+# would end up in Program.il.
+echo "==> dotnet build Tern.Cli" >&2
+if ! dotnet build "$root/src/Tern.Cli" -nologo -v q > "$out/build.log" 2>&1; then
+    cat "$out/build.log" >&2
+    echo "build failed (log: $out/build.log)" >&2
+    exit 1
+fi
+
 echo "==> tern clr $src" >&2
-dotnet run --project "$root/src/Tern.Cli" -- clr "$src" > "$out/Program.il"
+dotnet run --no-build --project "$root/src/Tern.Cli" -- clr "$src" > "$out/Program.il"
 
 echo "==> ilasm $out/Program.il" >&2
 if ! ilasm "$out/Program.il" -output:"$out/program.dll" > "$out/ilasm.log" 2>&1; then

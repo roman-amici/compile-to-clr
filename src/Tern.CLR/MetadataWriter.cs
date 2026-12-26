@@ -97,6 +97,17 @@ public static class MetadataWriter
         {
             writer.Write($"[{reference.AssemblyName}]");
         }
+
+        if (reference.Kind == TypeKind.Class)
+        {
+            writer.Write("class ");
+        }
+
+        else if (reference.Kind == TypeKind.Struct)
+        {
+            writer.Write("valuetype ");
+        }
+
         if (!string.IsNullOrEmpty(reference.Namespace))
         {
             writer.Write($"{reference.Namespace}.");

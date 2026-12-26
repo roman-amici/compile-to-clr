@@ -1,0 +1,15 @@
+class A {
+    init(){
+        println("A constructed");
+    }
+}
+
+class B : A {
+    init(){
+        println("B constructed");
+    }
+}
+
+fun main() : void {
+    B();
+}
