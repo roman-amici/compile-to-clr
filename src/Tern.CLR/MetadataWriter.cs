@@ -92,7 +92,7 @@ public static class MetadataWriter
     }
 
     // For indirect type references (e.g. 'extends' and method calls)
-    public static void WriteTypeReference(this TextWriter writer, TypeReference reference)
+    public static void WriteBaseTypeReference(this TextWriter writer, BaseTypeReference reference)
     {
         if (reference.Kind == TypeKind.Class)
         {
@@ -104,11 +104,17 @@ public static class MetadataWriter
             writer.Write(" valuetype ");
         }
 
-        writer.WriteTypeName(reference);
+        writer.WriteBaseTypeName(reference);
+    }
+
+    public static void WriteArrayTypeReference(this TextWriter writer, ArrayTypeReference arrayRef)
+    {
+        arrayRef.ElementType.WriteTypeReference(writer);
+        writer.Write("[]");
     }
 
     // For direct type references (e.g. in locals, field definitions)
-    public static void WriteTypeName(this TextWriter writer, TypeReference reference)
+    public static void WriteBaseTypeName(this TextWriter writer, BaseTypeReference reference)
     {
         if (!string.IsNullOrEmpty(reference.AssemblyName))
         {
@@ -125,23 +131,23 @@ public static class MetadataWriter
 
     public static void WriteFunctionReference(this TextWriter writer, FunctionReference reference)
     {
-        writer.WriteTypeReference(reference.ReturnType);
+        reference.ReturnType.WriteTypeReference(writer);
         writer.Write(" ");
         // Use typename for function calls
-        writer.WriteTypeName(reference.ClassName);
+        writer.WriteBaseTypeName(reference.ClassName);
         writer.Write("::");
         writer.Write(reference.FunctionName);
         writer.Write("(");
 
         if (reference.ParameterTypes.Length > 0)
         {
-            writer.WriteTypeReference(reference.ParameterTypes[0]);
+            reference.ParameterTypes[0].WriteTypeReference(writer);
         }
 
         foreach (var typeRef in reference.ParameterTypes.Skip(1))
         {
             writer.Write(",");
-            writer.WriteTypeReference(typeRef);
+            typeRef.WriteTypeReference(writer);
         }
         writer.Write(")");
     }
@@ -149,7 +155,7 @@ public static class MetadataWriter
     public static void WriteFieldReference(this TextWriter writer, FieldReference fieldReference)
     {
         // Use typename, not type ref
-        writer.WriteTypeName(fieldReference.TypeReference);
+        fieldReference.TypeReference.WriteTypeName(writer);
         writer.Write("::");
         writer.Write(fieldReference.FieldName);
     }

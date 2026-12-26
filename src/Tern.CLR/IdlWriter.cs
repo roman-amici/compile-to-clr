@@ -17,7 +17,7 @@ public struct MethodReference
 
 public struct FunctionReference
 {
-    public required TypeReference ClassName { get; init; }
+    public required BaseTypeReference ClassName { get; init; }
     public required string FunctionName { get; init; }
     public required TypeReference ReturnType { get; init; }
     public required TypeReference[] ParameterTypes { get; init; }
@@ -30,20 +30,52 @@ public enum TypeKind
     Struct
 }
 
-public struct TypeReference
+public abstract class TypeReference
 {
-    public required string AssemblyName { get; init; }
-    public required string Namespace { get; init; }
-    public required string TypeName { get; init; }
-
-    public required TypeKind Kind { get; init; }
 
     public override string ToString()
     {
         var sw = new StringWriter();
-        sw.WriteTypeReference(this);
+        WriteTypeReference(sw);
 
         return sw.ToString();
+    }
+
+    public abstract void WriteTypeReference(TextWriter writer);
+    public abstract void WriteTypeName(TextWriter writer);
+}
+
+public class BaseTypeReference : TypeReference
+{
+    public required string AssemblyName { get; init; }
+    public required string Namespace { get; init; }
+    public required string TypeName { get; init; }
+    public required TypeKind Kind { get; init; }
+
+    public override void WriteTypeName(TextWriter writer)
+    {
+        writer.WriteBaseTypeName(this);
+    }
+
+    public override void WriteTypeReference(TextWriter writer)
+    {
+        writer.WriteBaseTypeReference(this);
+    }
+}
+
+public class ArrayTypeReference : TypeReference
+{
+    public required TypeReference ElementType { get; set; }
+
+    public override void WriteTypeName(TextWriter writer)
+    {
+        // This should never apply to array types?
+        writer.WriteArrayTypeReference(this);
+    }
+
+    public override void WriteTypeReference(TextWriter writer)
+    {
+        writer.WriteArrayTypeReference(this);
     }
 }
 
@@ -59,12 +91,25 @@ public class GlobalState
     public Dictionary<MethodSymbol, MethodReference> MethodNames { get; } = new();
     public Dictionary<FieldSymbol, FieldReference> FieldNames { get; } = new();
     public Dictionary<FunctionLikeSymbol, FunctionReference> FunctionNames { get; } = new();
-    public Dictionary<TypeSymbol, TypeReference> TypeNames { get; } = new();
+    public Dictionary<TypeSymbol, BaseTypeReference> TypeNames { get; } = new();
     // Built-in static functions like Print.
     public Dictionary<BuiltinMethodSymbol, FunctionReference> BuiltinStatics { get; } = new();
 
     // Methods of builtin types like string.length.
     public Dictionary<BuiltinMethodSymbol, MethodReference> BuiltinMethods { get; } = new();
+
+    public TypeReference GetTypeReference(TypeSymbol sym)
+    {
+        if (sym is ArrayTypeSymbol arr)
+        {
+            return new ArrayTypeReference()
+            {
+                ElementType = GetTypeReference(arr.ElementType)
+            };
+        }
+
+        return TypeNames[sym];
+    }
 }
 
 public abstract class IdlWriter
@@ -194,24 +239,88 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
     // Expressions
     // ---------------------------------------------------------------------------------
 
+    // Length already pushed onto the stack.
+    private void NewArray(ArrayTypeSymbol arrayType)
+    {
+        Writer.Write("newarr ");
+        GlobalState.GetTypeReference(arrayType).WriteTypeName(Writer);
+
+        // Length popped, new array pushed. No net stack change
+    }
+
     public object? VisitArrayCreation(BoundArrayCreation expr)
     {
-        throw new NotImplementedException();
+        expr.Length.Accept(this);
+        NewArray(expr.ArrayType);
+
+        return null;
+    }
+
+    // Assumes array ref and index already on the stack
+    private void LoadArrayElement(TypeSymbol elementType)
+    {
+        Writer.Write("ldelem ");
+        GlobalState.GetTypeReference(elementType).WriteTypeReference(Writer);
+
+        // Pop array ref, index, push array element
+        FunctionState.CurrentStackDepth--;
+
+        Writer.WriteLine();
+    }
+
+    // Assumes arrayRef, index, and value are on the stack
+    private void SetArrayElement(TypeSymbol elementType)
+    {
+        Writer.Write("stelem ");
+        GlobalState.GetTypeReference(elementType).WriteTypeReference(Writer);
+        Writer.WriteLine();
+
+        // Pop array ref, index, value
+        FunctionState.CurrentStackDepth -= 3;
     }
 
     public object? VisitArrayElement(BoundArrayElement expr)
     {
-        throw new NotImplementedException();
+        expr.Array.Accept(this);
+        expr.Index.Accept(this);
+
+        // Passes the element type, not the array type
+        LoadArrayElement(expr.Type);
+
+        return null;
     }
 
     public object? VisitArrayLength(BoundArrayLength expr)
     {
-        throw new NotImplementedException();
+        expr.Array.Accept(this);
+        Writer.WriteLine("ldlen");
+
+        // Pop array ref, push len, no net change
+
+        // Length is uint, convert to int.
+        Writer.WriteLine("conv.i4");
+
+        return null;
     }
 
     public object? VisitArrayLiteral(BoundArrayLiteral expr)
     {
-        throw new NotImplementedException();
+        LoadConstant(expr.Elements.Count);
+        NewArray(expr.ArrayType);
+
+        // Array literal on the stack from new array
+
+        for (var i = 0; i < expr.Elements.Count; i++)
+        {
+            // Need a second copy to keep the return element.
+            Dup();
+
+            LoadConstant(i);
+            expr.Elements[i].Accept(this);
+            SetArrayElement(expr.Elements[i].Type);
+        }
+
+        return null;
     }
 
     public object? VisitAssignment(BoundAssignment expr)
@@ -457,8 +566,8 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         expr.Receiver.Accept(this);
         Writer.Write("ldfld ");
 
-        var fieldType = GlobalState.TypeNames[expr.Type];
-        Writer.WriteTypeReference(fieldType);
+        var fieldType = GlobalState.GetTypeReference(expr.Type);
+        fieldType.WriteTypeReference(Writer);
 
         Writer.Write(" ");
 
@@ -474,8 +583,8 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         // Assumes the value  and receiver are already on the stack
         Writer.Write("stfld ");
 
-        var fieldType = GlobalState.TypeNames[expr.Type];
-        Writer.WriteTypeReference(fieldType);
+        var fieldType = GlobalState.GetTypeReference(expr.Type);
+        fieldType.WriteTypeReference(Writer);
 
         Writer.Write(" ");
 
@@ -908,12 +1017,12 @@ public class ProgramWriter : IdlWriter
 {
     private BoundProgram Program { get; }
 
-    private static TypeReference ProgramType = new TypeReference()
+    private static BaseTypeReference ProgramType = new BaseTypeReference()
     {
         AssemblyName = string.Empty,
         Namespace = string.Empty,
         TypeName = "Program",
-        Kind = TypeKind.Primitive
+        Kind = TypeKind.Primitive,
     };
 
     public static void WriteProgram(BoundProgram program, TextWriter writer)
@@ -931,7 +1040,7 @@ public class ProgramWriter : IdlWriter
 
     private void ResolveTypes()
     {
-        GlobalState.TypeNames.Add(TypeSymbol.Int, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Int, new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -939,7 +1048,7 @@ public class ProgramWriter : IdlWriter
             Kind = TypeKind.Primitive
         });
 
-        GlobalState.TypeNames.Add(TypeSymbol.String, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.String, new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -947,7 +1056,7 @@ public class ProgramWriter : IdlWriter
             Kind = TypeKind.Primitive
         });
 
-        GlobalState.TypeNames.Add(TypeSymbol.Void, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Void, new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -955,7 +1064,7 @@ public class ProgramWriter : IdlWriter
             Kind = TypeKind.Primitive
         });
 
-        GlobalState.TypeNames.Add(TypeSymbol.Object, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Object, new BaseTypeReference
         {
             AssemblyName = "System.Runtime",
             Namespace = "System",
@@ -963,7 +1072,7 @@ public class ProgramWriter : IdlWriter
             Kind = TypeKind.Primitive
         });
 
-        GlobalState.TypeNames.Add(TypeSymbol.Bool, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Bool, new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -971,7 +1080,7 @@ public class ProgramWriter : IdlWriter
             Kind = TypeKind.Primitive
         });
 
-        GlobalState.TypeNames.Add(TypeSymbol.Char, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Char, new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -979,7 +1088,7 @@ public class ProgramWriter : IdlWriter
             Kind = TypeKind.Primitive
         });
 
-        GlobalState.TypeNames.Add(TypeSymbol.Double, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Double, new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -987,15 +1096,15 @@ public class ProgramWriter : IdlWriter
             Kind = TypeKind.Primitive
         });
 
-        GlobalState.TypeNames.Add(TypeSymbol.Long, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Long, new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "long",
+            TypeName = "int64",
             Kind = TypeKind.Primitive
         });
 
-        GlobalState.TypeNames.Add(TypeSymbol.Null, new TypeReference
+        GlobalState.TypeNames.Add(TypeSymbol.Null, new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -1019,7 +1128,7 @@ public class ProgramWriter : IdlWriter
 
     private void ResolveClass(NamedTypeSymbol @class)
     {
-        var classRef = new TypeReference
+        var classRef = new BaseTypeReference
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
@@ -1042,9 +1151,9 @@ public class ProgramWriter : IdlWriter
             ClassName = classRef,
             FunctionName = ".ctor",
             ParameterTypes = @class.Constructor!.Parameters
-                .Select(x => GlobalState.TypeNames[x.Type])
+                .Select(x => GlobalState.GetTypeReference(x.Type))
                 .ToArray(),
-            ReturnType = GlobalState.TypeNames[@class.Constructor!.ReturnType],
+            ReturnType = GlobalState.GetTypeReference(@class.Constructor!.ReturnType),
         });
 
         foreach (var method in @class.Methods)
@@ -1055,9 +1164,9 @@ public class ProgramWriter : IdlWriter
                 {
                     ClassName = classRef,
                     FunctionName = method.Name,
-                    ReturnType = GlobalState.TypeNames[method.ReturnType],
+                    ReturnType = GlobalState.GetTypeReference(method.ReturnType),
                     ParameterTypes = method.Parameters
-                .Select(x => GlobalState.TypeNames[x.Type])
+                .Select(x => GlobalState.GetTypeReference(x.Type))
                 .ToArray()
                 },
                 IsInstance = true
@@ -1077,7 +1186,7 @@ public class ProgramWriter : IdlWriter
                     {
                         FunctionDefinition = new FunctionReference()
                         {
-                            ClassName = new TypeReference
+                            ClassName = new BaseTypeReference
                             {
                                 AssemblyName = overload.AssemblyName,
                                 Namespace = overload.Namespace,
@@ -1086,9 +1195,9 @@ public class ProgramWriter : IdlWriter
                             },
                             FunctionName = overload.MetadataName,
                             ParameterTypes = overload.SignatureParameterTypes
-                                            .Select(x => GlobalState.TypeNames[x])
+                                            .Select(x => GlobalState.GetTypeReference(x))
                                             .ToArray(),
-                            ReturnType = GlobalState.TypeNames[overload.ReturnType]
+                            ReturnType = GlobalState.GetTypeReference(overload.ReturnType)
                         },
                         IsInstance = overload.IsInstance
                     });
@@ -1097,7 +1206,7 @@ public class ProgramWriter : IdlWriter
                 {
                     GlobalState.BuiltinStatics.Add(overload, new FunctionReference
                     {
-                        ClassName = new TypeReference
+                        ClassName = new BaseTypeReference
                         {
                             AssemblyName = overload.AssemblyName,
                             Namespace = overload.Namespace,
@@ -1106,9 +1215,9 @@ public class ProgramWriter : IdlWriter
                         },
                         FunctionName = overload.MetadataName,
                         ParameterTypes = overload.SignatureParameterTypes
-                                            .Select(x => GlobalState.TypeNames[x])
+                                            .Select(x => GlobalState.GetTypeReference(x))
                                             .ToArray(),
-                        ReturnType = GlobalState.TypeNames[overload.ReturnType]
+                        ReturnType = GlobalState.GetTypeReference(overload.ReturnType)
                     });
                 }
             }
@@ -1123,9 +1232,9 @@ public class ProgramWriter : IdlWriter
             {
                 ClassName = ProgramType,
                 FunctionName = func.Name,
-                ReturnType = GlobalState.TypeNames[func.ReturnType],
+                ReturnType = GlobalState.GetTypeReference(func.ReturnType),
                 ParameterTypes = func.Parameters
-                    .Select(x => GlobalState.TypeNames[x.Type])
+                    .Select(x => GlobalState.GetTypeReference(x.Type))
                     .ToArray()
             });
         }
@@ -1140,14 +1249,14 @@ public class ProgramWriter : IdlWriter
 
     private void WriteType(TypeSymbol type)
     {
-        var typeName = GlobalState.TypeNames[type];
-        Writer.WriteTypeReference(typeName);
+        var typeName = GlobalState.GetTypeReference(type);
+        typeName.WriteTypeReference(Writer);
     }
 
     private void WriteVariableList(IEnumerable<VariableSymbol> variables)
     {
         Writer.Write("(");
-        Writer.Write(string.Join(",", variables.Select(x => $"{GlobalState.TypeNames[x.Type]} {x.Name}")));
+        Writer.Write(string.Join(",", variables.Select(x => $"{GlobalState.GetTypeReference(x.Type)} {x.Name}")));
         Writer.Write(")");
     }
 
@@ -1179,7 +1288,7 @@ public class ProgramWriter : IdlWriter
     private void WriteField(FieldSymbol field)
     {
         Writer.Write(".field public ");
-        Writer.WriteTypeReference(GlobalState.TypeNames[field.Type]);
+        GlobalState.GetTypeReference(field.Type).WriteTypeReference(Writer);
         Writer.WriteLine($" {field.Name}");
     }
 
@@ -1191,11 +1300,11 @@ public class ProgramWriter : IdlWriter
             Writer.WriteLine("extends ");
             if (@class.BaseType == null)
             {
-                Writer.WriteTypeName(GlobalState.TypeNames[TypeSymbol.Object]);
+                GlobalState.GetTypeReference(TypeSymbol.Object).WriteTypeName(Writer);
             }
             else
             {
-                Writer.WriteTypeName(GlobalState.TypeNames[@class.BaseType]);
+                GlobalState.GetTypeReference(@class.BaseType).WriteTypeName(Writer);
             }
             Writer.WriteLine();
             Writer.WriteLine("{");
@@ -1302,9 +1411,10 @@ public class ProgramWriter : IdlWriter
         Writer.WriteLine(".module ProgramIL.dll");
 
         Writer.WriteLine(".class public auto ansi abstract sealed beforefieldinit ");
-        Writer.WriteTypeReference(ProgramType);
+        ProgramType.WriteTypeReference(Writer);
         Writer.WriteLine(" extends ");
-        Writer.WriteTypeName(GlobalState.TypeNames[TypeSymbol.Object]);
+
+        GlobalState.GetTypeReference(TypeSymbol.Object).WriteTypeName(Writer);
         Writer.WriteLine("{");
         WriteStaticFunctions();
         Writer.WriteLine("}");
