@@ -91,21 +91,28 @@ public static class MetadataWriter
         writer.WriteLine("neg");
     }
 
+    // For indirect type references (e.g. 'extends' and method calls)
     public static void WriteTypeReference(this TextWriter writer, TypeReference reference)
     {
-        if (!string.IsNullOrEmpty(reference.AssemblyName))
-        {
-            writer.Write($"[{reference.AssemblyName}]");
-        }
-
         if (reference.Kind == TypeKind.Class)
         {
-            writer.Write("class ");
+            writer.Write(" class ");
         }
 
         else if (reference.Kind == TypeKind.Struct)
         {
-            writer.Write("valuetype ");
+            writer.Write(" valuetype ");
+        }
+
+        writer.WriteTypeName(reference);
+    }
+
+    // For direct type references (e.g. in locals, field definitions)
+    public static void WriteTypeName(this TextWriter writer, TypeReference reference)
+    {
+        if (!string.IsNullOrEmpty(reference.AssemblyName))
+        {
+            writer.Write($"[{reference.AssemblyName}]");
         }
 
         if (!string.IsNullOrEmpty(reference.Namespace))
@@ -120,7 +127,8 @@ public static class MetadataWriter
     {
         writer.WriteTypeReference(reference.ReturnType);
         writer.Write(" ");
-        writer.WriteTypeReference(reference.ClassName);
+        // Use typename for function calls
+        writer.WriteTypeName(reference.ClassName);
         writer.Write("::");
         writer.Write(reference.FunctionName);
         writer.Write("(");
@@ -140,7 +148,8 @@ public static class MetadataWriter
 
     public static void WriteFieldReference(this TextWriter writer, FieldReference fieldReference)
     {
-        writer.WriteTypeReference(fieldReference.TypeReference);
+        // Use typename, not type ref
+        writer.WriteTypeName(fieldReference.TypeReference);
         writer.Write("::");
         writer.Write(fieldReference.FieldName);
     }
@@ -155,6 +164,11 @@ public static class MetadataWriter
         {
             writer.WriteLine($"ldc.i4 {value}");
         }
+    }
+
+    public static void WriteLoadConstant(this TextWriter writer, double value)
+    {
+        writer.WriteLine($"ldc.r8 {value}");
     }
 
     public static void WriteDup(this TextWriter writer)

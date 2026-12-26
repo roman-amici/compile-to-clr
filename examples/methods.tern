@@ -1,0 +1,55 @@
+// A tour of the language: classes, inheritance, structs, arrays, switch.
+
+class Shape {
+    var name: string;
+
+    init(name: string) {
+        this.name = name;
+    }
+
+    virtual fun area(): double {
+        return 0.0;
+    }
+
+    fun describe(): void {
+        print(name);
+        print(" with area ");
+        println(area());
+    }
+}
+
+class Circle : Shape {
+    var radius: double;
+
+    init(radius: double) {
+        super.init("circle");
+        this.radius = radius;
+    }
+
+    override fun area(): double {
+        return 3.14159 * radius * radius;
+    }
+}
+
+class Rect : Shape {
+    var width : double;
+    var height : double;
+
+    init(w: double, h: double) {
+        super.init("rect");
+        width = w;
+        height = h;
+    }
+
+    override fun area(): double {
+        return width * height;
+    }
+}
+
+fun main(): void {
+    var circle = Circle(1.0);
+    var rect = Rect(4,7);
+
+    circle.describe();
+    rect.describe();
+}

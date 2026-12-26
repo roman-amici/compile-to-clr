@@ -1,4 +1,5 @@
-﻿using System.Reflection.Metadata;
+﻿using System.Globalization;
+using System.Reflection.Metadata;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -333,6 +334,12 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         FunctionState.CurrentStackDepth++;
     }
 
+    private void LoadConstant(double value)
+    {
+        Writer.WriteLoadConstant(value);
+        FunctionState.CurrentStackDepth++;
+    }
+
     public object? VisitCompoundAssignment(BoundCompoundAssignment expr)
     {
         if (expr.Target is BoundFieldAccess fa)
@@ -592,6 +599,13 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
             return null;
         }
 
+        if (expr.Type == TypeSymbol.Double)
+        {
+            LoadConstant((double)expr.Value!);
+            FunctionState.CurrentStackDepth++;
+            return null;
+        }
+
         throw new NotImplementedException();
     }
 
@@ -626,7 +640,7 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
 
     public object? VisitMethodCall(BoundMethodCall expr)
     {
-        // Push receiver
+        var depthBefore = FunctionState.CurrentStackDepth;
         expr.Receiver.Accept(this);
 
         foreach (var arg in expr.Arguments)
@@ -639,6 +653,12 @@ public class FunctionWriter : IdlWriter, IBoundExprVisitor<object?>, IBoundStmtV
         var method = GlobalState.MethodNames[expr.Method];
         Writer.WriteFunctionReference(method.FunctionDefinition);
         Writer.WriteLine();
+
+        FunctionState.CurrentStackDepth = depthBefore;
+        if (expr.Method.ReturnType != TypeSymbol.Void)
+        {
+            FunctionState.CurrentStackDepth++;
+        }
 
         return null;
     }
@@ -963,7 +983,7 @@ public class ProgramWriter : IdlWriter
         {
             AssemblyName = string.Empty,
             Namespace = string.Empty,
-            TypeName = "double",
+            TypeName = "float64",
             Kind = TypeKind.Primitive
         });
 
@@ -1171,11 +1191,11 @@ public class ProgramWriter : IdlWriter
             Writer.WriteLine("extends ");
             if (@class.BaseType == null)
             {
-                Writer.WriteTypeReference(GlobalState.TypeNames[TypeSymbol.Object]);
+                Writer.WriteTypeName(GlobalState.TypeNames[TypeSymbol.Object]);
             }
             else
             {
-                Writer.WriteTypeReference(GlobalState.TypeNames[@class.BaseType]);
+                Writer.WriteTypeName(GlobalState.TypeNames[@class.BaseType]);
             }
             Writer.WriteLine();
             Writer.WriteLine("{");
@@ -1198,11 +1218,17 @@ public class ProgramWriter : IdlWriter
 
     private void WriteMethod(MethodSymbol method)
     {
-        Writer.Write($".method public hidebysig instance ");
+        Writer.Write($".method public hidebysig ");
         if (method.IsVirtual)
+        {
+            Writer.Write("virtual newslot ");
+        }
+        else if (method.IsOverride)
         {
             Writer.Write("virtual ");
         }
+
+        Writer.Write("instance ");
 
         WriteType(method.ReturnType);
         Writer.Write(" ");
@@ -1212,9 +1238,12 @@ public class ProgramWriter : IdlWriter
 
         Writer.WriteLine();
 
+        Writer.WriteLine("{");
+
         WriteInnerFunction(method, true);
 
-        Writer.WriteLine();
+        Writer.WriteLine("");
+        Writer.WriteLine("}");
     }
 
     private void WriteConstructor(ConstructorSymbol constructor)
@@ -1275,7 +1304,7 @@ public class ProgramWriter : IdlWriter
         Writer.WriteLine(".class public auto ansi abstract sealed beforefieldinit ");
         Writer.WriteTypeReference(ProgramType);
         Writer.WriteLine(" extends ");
-        Writer.WriteTypeReference(GlobalState.TypeNames[TypeSymbol.Object]);
+        Writer.WriteTypeName(GlobalState.TypeNames[TypeSymbol.Object]);
         Writer.WriteLine("{");
         WriteStaticFunctions();
         Writer.WriteLine("}");
